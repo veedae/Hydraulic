@@ -9,6 +9,7 @@
     "minecraft.ServerWatchdogMixin",
     "converter.VanillaPackProviderMixin",
     "creative.BlockStateSerializerMixin",
+    "creative.ItemSerializerMixin",
     "creative.MinecraftResourcePackReaderImplMixin",
     "creative.ModelSerializerMixin",
     "geyser.ClientboundAddEntityPacketMixin",
