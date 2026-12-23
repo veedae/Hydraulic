@@ -4,6 +4,8 @@ plugins {
 
 application {
     mainClass = "org.geysermc.hydraulic.testclient.MenuCheck"
+    // The block definitions of many mods are larger than the 10 MB the protocol library accepts
+    applicationDefaultJvmArgs = listOf("-Dbedrock.maxDecompressedBytes=268435456")
 }
 
 dependencies {

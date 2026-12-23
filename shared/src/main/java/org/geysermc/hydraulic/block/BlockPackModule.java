@@ -71,9 +71,11 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @AutoService(PackModule.class)
 public class BlockPackModule extends PackModule<BlockPackModule> {
@@ -355,7 +357,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
             BoxComponent baseSelectionBox = createBoxComponent(defaultState.getShape(new SingletonBlockGetter(defaultState), BlockPos.ZERO), 0, 0, true);
             BoxComponent baseCollisionBox = createBoxComponent(defaultState.getCollisionShape(new SingletonBlockGetter(defaultState), BlockPos.ZERO), 0, 0, false);
 
-            List<CustomBlockPermutation> permutations = new ArrayList<>();
+            Map<BlockState, CustomBlockComponents> stateComponents = new LinkedHashMap<>();
             CustomBlockComponents.Builder baseComponentBuilder = CustomBlockComponents.builder();
             for (BlockState state : visible.states()) {
                 ModelDefinition definition = getModel(context, blockLocation, state);
@@ -378,7 +380,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 int rotY = baked || empty ? 0 : variant.y();
 
                 CustomBlockComponents.Builder componentsBuilder = CustomBlockComponents.builder();
-                if (!empty) {
+                if (rotX != 0 || rotY != 0) {
                     componentsBuilder.transformation(new TransformationComponent(
                         (360 - rotX) % 360, // Rotation X
                         (360 - rotY) % 360, // Rotation Y
@@ -487,21 +489,15 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     continue;
                 }
 
-                List<String> conditions = new ArrayList<>();
-                for (Property<?> property : visible.properties()) {
-                    String propValue = StateMatcher.value(state, property);
-                    if (property instanceof EnumProperty<?>) {
-                        propValue = "'" + propValue + "'";
-                    }
-
-                    conditions.add(String.format(STATE_CONDITION, property.getName(), propValue));
-                }
-
-                String condition = String.join(" && ", conditions);
-                permutations.add(new CustomBlockPermutation(componentsBuilder.build(), condition));
+                stateComponents.put(state, componentsBuilder.build());
             }
 
-            builder.permutations(permutations);
+            // The block itself looks like its default state, so the other states only need what's different
+            CustomBlockComponents defaultComponents = stateComponents.get(defaultState);
+            if (defaultComponents != null) {
+                baseComponentBuilder.geometry(defaultComponents.geometry());
+                defaultComponents.materialInstances().forEach(baseComponentBuilder::materialInstance);
+            }
 
             CustomBlockComponents.Builder componentsBuilder = baseComponentBuilder
                     .displayName("%" + block.getDescriptionId())
@@ -512,7 +508,14 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     .selectionBox(baseSelectionBox)
                     .collisionBoxes(baseCollisionBox);
 
-            builder.components(componentsBuilder.build());
+            CustomBlockComponents baseComponents = componentsBuilder.build();
+            builder.components(baseComponents);
+            builder.permutations(stateComponents.entrySet().stream()
+                    .map(entry -> new CustomBlockPermutation(
+                            ComponentDifferences.of(entry.getValue(), baseComponents),
+                            condition(entry.getKey(), visible.properties())
+                    ))
+                    .toList());
 
             CustomBlockData blockData = builder.build();
             try {
@@ -570,6 +573,19 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 event.registerOverride(javaBlockStateBuilder.build(), customBlockState);
             }
         }
+    }
+
+    /**
+     * Gets the Molang condition for the permutation of a block state.
+     */
+    @NotNull
+    private static String condition(@NotNull BlockState state, @NotNull List<Property<?>> properties) {
+        return properties.stream()
+                .map(property -> {
+                    String value = StateMatcher.value(state, property);
+                    return String.format(STATE_CONDITION, property.getName(), property instanceof EnumProperty<?> ? "'" + value + "'" : value);
+                })
+                .collect(Collectors.joining(" && "));
     }
 
     /**
