@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import team.unnamed.creative.blockstate.BlockState;
 import team.unnamed.creative.metadata.pack.PackFormat;
@@ -35,5 +36,31 @@ public class BlockStateSerializerMixin {
             LOGGER.warn("Ignoring forge_marker blockstate: " + key);
             cir.setReturnValue(null);
         }
+    }
+
+    /**
+     * Turn negative rotations into the matching positive ones, like the game does
+     * Creative throws on them, which would leave out the whole block
+     */
+    @ModifyArg(
+        method = "readVariant",
+        at = @At(
+            value = "INVOKE",
+            target = "Lteam/unnamed/creative/blockstate/Variant$Builder;x(I)Lteam/unnamed/creative/blockstate/Variant$Builder;"
+        )
+    )
+    private static int positiveX(int x) {
+        return Math.floorMod(x, 360);
+    }
+
+    @ModifyArg(
+        method = "readVariant",
+        at = @At(
+            value = "INVOKE",
+            target = "Lteam/unnamed/creative/blockstate/Variant$Builder;y(I)Lteam/unnamed/creative/blockstate/Variant$Builder;"
+        )
+    )
+    private static int positiveY(int y) {
+        return Math.floorMod(y, 360);
     }
 }

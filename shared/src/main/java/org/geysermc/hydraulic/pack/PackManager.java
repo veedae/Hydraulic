@@ -97,13 +97,7 @@ public class PackManager {
         final Collection<ModInfo> allMods = this.hydraulic.allMods();
         final Map<String, List<ResourcePack>> modPacks = Maps.newHashMapWithExpectedSize(allMods.size());
         for (final ModInfo mod : allMods) {
-            modPacks.put(
-                mod.id(),
-                mod.roots()
-                    .stream()
-                    .map(path -> MinecraftResourcePackReader.minecraft().read(NioDirectoryFileTreeReader.read(path)))
-                    .toList()
-            );
+            modPacks.put(mod.id(), mod.roots().stream().map(path -> readPack(mod, path)).toList());
         }
 
         try {
@@ -164,6 +158,22 @@ public class PackManager {
         }
 
         GeyserApi.api().eventBus().register(this.hydraulic, new PackListener(this.hydraulic, this));
+    }
+
+    /**
+     * Reads the resources of a mod. A mod whose resources can't be read gets an empty pack, so it doesn't stop the server.
+     *
+     * @param mod the mod to read the resources of
+     * @param root the root path of the mod to read
+     * @return the resources in the given root
+     */
+    private static ResourcePack readPack(@NotNull ModInfo mod, @NotNull Path root) {
+        try {
+            return MinecraftResourcePackReader.minecraft().read(NioDirectoryFileTreeReader.read(root));
+        } catch (Exception e) {
+            LOGGER.error("Failed to read the resources of mod {}", mod.id(), e);
+            return ResourcePack.resourcePack();
+        }
     }
 
     /**
