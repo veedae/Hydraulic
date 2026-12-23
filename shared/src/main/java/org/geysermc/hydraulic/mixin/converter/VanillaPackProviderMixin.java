@@ -16,7 +16,8 @@ public class VanillaPackProviderMixin {
      */
     @Unique
     private static final List<String> KEPT_PATHS = List.of(
-            "/assets/minecraft/textures/colormap/" // Used to resolve item tints
+            "/assets/minecraft/textures/colormap/", // Used to resolve item tints
+            "/assets/minecraft/textures/gui/container/" // Modded screens often draw parts of vanilla's
     );
 
     @WrapOperation(

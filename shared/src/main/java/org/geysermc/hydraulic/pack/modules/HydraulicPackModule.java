@@ -3,6 +3,7 @@ package org.geysermc.hydraulic.pack.modules;
 import com.google.auto.service.AutoService;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.hydraulic.block.CullingRules;
+import org.geysermc.hydraulic.menu.screen.ScreenUi;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.util.GeoUtil;
@@ -32,6 +33,9 @@ public class HydraulicPackModule extends PackModule<HydraulicPackModule> {
             }
 
             GeoUtil.addSharedGeometries(context.bedrockResourcePack());
+
+            // Add what the screens of modded menus have in common
+            ScreenUi.addTemplate(context.bedrockResourcePack());
 
             // Add the culling rules for the vanilla leaves model and the shared fluid and cube geometry
             context.bedrockResourcePack().addExtraFile(CullingRules.vanillaLeaves(), CullingRules.path(CullingRules.VANILLA_LEAVES));

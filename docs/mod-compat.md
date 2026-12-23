@@ -17,6 +17,7 @@ The folder is named after the mod's ID. The first place that has something wins:
 ```
 hydraulic/examplemod/
 ├── compat.json
+├── screens.json
 └── assets/examplemod/models/block/machine.json
 ```
 
@@ -54,6 +55,24 @@ Everything in it is optional.
 sneaking, or with `/hydraulic actions`.
 - `payload` is the payload the Java client sends when the key is pressed.
 - `data` is the content of that payload in hexadecimal, for payloads that have any.
+
+### `screens.json`
+
+Menus get a Bedrock screen that looks like their Java one when Hydraulic can read it from the mod's client code. It also
+has to know where the slots are, which it finds by creating the menu once. Some menus can only be created by opening them,
+such as those that need a block. Hydraulic saves the layout of these when a Bedrock player first opens them, in
+`config/hydraulic/compat/<mod id>/screens.json`, and uses it after a restart. Ship that file to have the screen right away:
+
+```json
+{
+  "examplemod:machine": {
+    "menu": "com.example.examplemod.MachineMenu",
+    "slots": [ [ 44, 17 ], [ 116, 35 ], [ 44, 53 ] ],
+    "inventory": [ 8, 84 ],
+    "hotbar": [ 8, 142 ]
+  }
+}
+```
 
 ## Testing
 

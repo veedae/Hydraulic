@@ -15,6 +15,8 @@ import java.util.Map;
  * @param actions what the mod's keys do, instead of the actions Hydraulic finds
  */
 public record CompatDefinition(@NotNull Map<Identifier, MenuCompat> menus, @NotNull List<ActionCompat> actions) {
+    public static final CompatDefinition EMPTY = new CompatDefinition(Map.of(), List.of());
+
     public static final Codec<CompatDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.unboundedMap(Identifier.CODEC, MenuCompat.CODEC).optionalFieldOf("menus", Map.of()).forGetter(CompatDefinition::menus),
             ActionCompat.CODEC.listOf().optionalFieldOf("actions", List.of()).forGetter(CompatDefinition::actions)

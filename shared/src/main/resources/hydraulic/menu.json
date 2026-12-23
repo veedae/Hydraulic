@@ -1,0 +1,89 @@
+{
+  "namespace": "hydraulic_menu",
+
+  // The background already has the slots drawn on it, so these only have the items
+  "slot@common.container_item": {
+    "$item_collection_name": "container_items",
+    "$background_images": "common.empty_panel",
+    "anchor_from": "top_left",
+    "anchor_to": "top_left"
+  },
+
+  "inventory_slot@common.grid_item_for_inventory": {
+    "$background_images": "common.empty_panel"
+  },
+
+  "hotbar_slot@common.grid_item_for_hotbar": {
+    "$background_images": "common.empty_panel"
+  },
+
+  "background": {
+    "type": "image",
+    "texture": "$texture",
+    "size": "$texture_size",
+    "offset": "$texture_offset",
+    "anchor_from": "top_left",
+    "anchor_to": "top_left"
+  },
+
+  // Extended by the screen of each menu, which sets the texture, the sizes and where the slots are
+  "panel": {
+    "type": "panel",
+    "$inventory_offset|default": [ 0, 0 ],
+    "$hotbar_offset|default": [ 0, 0 ],
+    "controls": [
+      { "container_gamepad_helpers@common.container_gamepad_helpers": {} },
+      { "selected_item_details_factory@common.selected_item_details_factory": { "control_name": "@chest.selected_item_details" } },
+      { "item_lock_notification_factory@common.item_lock_notification_factory": { "control_name": "@common.item_lock_notification" } },
+      {
+        "root_panel@common.root_panel": {
+          "size": "$screen_size",
+          "layer": 1,
+          "controls": [
+            { "common_panel@common.common_panel": { "$dialog_background": "hydraulic_menu.background" } },
+            {
+              "content": {
+                "type": "panel",
+                "layer": 5,
+                "controls": [
+                  { "title@chest.chest_label": { "offset": [ 8, 6 ] } },
+                  { "slots@$slots": { "size": [ "100%", "100%" ] } },
+                  {
+                    "inventory": {
+                      "type": "grid",
+                      "ignored": "(not $show_inventory)",
+                      "size": [ 162, 54 ],
+                      "offset": "$inventory_offset",
+                      "anchor_from": "top_left",
+                      "anchor_to": "top_left",
+                      "grid_dimensions": [ 9, 3 ],
+                      "grid_item_template": "hydraulic_menu.inventory_slot",
+                      "collection_name": "inventory_items"
+                    }
+                  },
+                  {
+                    "hotbar": {
+                      "type": "grid",
+                      "ignored": "(not $show_hotbar)",
+                      "size": [ 162, 18 ],
+                      "offset": "$hotbar_offset",
+                      "anchor_from": "top_left",
+                      "anchor_to": "top_left",
+                      "grid_dimensions": [ 9, 1 ],
+                      "grid_item_template": "hydraulic_menu.hotbar_slot",
+                      "collection_name": "hotbar_items"
+                    }
+                  },
+                  { "inventory_take_progress_icon_button@common.inventory_take_progress_icon_button": {} },
+                  { "flying_item_renderer@common.flying_item_renderer": { "layer": 15 } }
+                ]
+              }
+            },
+            { "inventory_selected_icon_button@common.inventory_selected_icon_button": {} },
+            { "gamepad_cursor@common.gamepad_cursor_button": {} }
+          ]
+        }
+      }
+    ]
+  }
+}

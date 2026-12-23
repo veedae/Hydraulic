@@ -361,4 +361,8 @@ public class PackManager {
     public Path getVanillaPath() {
         return vanillaPath;
     }
+
+    public ResourcePack getVanillaPack() {
+        return vanillaPack;
+    }
 }

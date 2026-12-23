@@ -8,6 +8,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
 /**
@@ -27,6 +28,19 @@ public class ImageUtil {
         } catch (IOException e) {
             return null;
         }
+    }
+
+    /**
+     * Writes an image as a PNG.
+     *
+     * @param image the image
+     * @return the content of the PNG file
+     * @throws IOException if the image couldn't be written
+     */
+    public static byte @NotNull [] toPng(@NotNull BufferedImage image) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", out);
+        return out.toByteArray();
     }
 
     /**

@@ -1,5 +1,7 @@
 package org.geysermc.hydraulic.testclient;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonParser;
 import org.cloudburstmc.nbt.NbtType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerSlotType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.FullContainerName;
@@ -20,6 +22,7 @@ import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 /**
  * Opens the menus of the test mod as a Bedrock player and uses them.
@@ -31,7 +34,7 @@ public final class MenuCheck {
     private final BedrockTestClient client;
     private int nextRequest = -1;
 
-    private MenuCheck(BedrockTestClient client) {
+    MenuCheck(BedrockTestClient client) {
         this.client = client;
     }
 
@@ -47,23 +50,22 @@ public final class MenuCheck {
     }
 
     /**
-     * Cells of the machine: inputs at 2 and 20, the output at 15, and the buttons in the row below at 27 and 28.
+     * Cells of the machine: its slots at 0 to 2 with the output in the middle, then the buttons and the progress.
      */
     private void machine() throws InterruptedException {
-        List<ItemData> items = this.open("machine");
-        this.client.await(BlockEntityDataPacket.class, chest -> chest.getData().getString("CustomName").endsWith("Machine"));
-        expect("machine has a translated title", true);
-        expect("machine keeps its gaps", isNamed(items.get(0), "stained_glass_pane"));
-        expect("machine starts without output", items.get(15).equals(ItemData.AIR));
-        expect("machine has its buttons", isNamed(items.get(27), "lime_dye") && isNamed(items.get(28), "barrier"));
+        String title = this.openScreen("machine");
+        expect("machine has a screen and a translated title", title.matches(".*(§[wxyz]){16}§rMachine"));
+        List<ItemData> items = this.awaitContent(content -> !content.stream().allMatch(ItemData.AIR::equals));
+        expect("machine starts without output", items.get(1).equals(ItemData.AIR));
+        expect("machine has its buttons", isNamed(items.get(3), "lime_dye") && isNamed(items.get(4), "barrier"));
 
-        this.take(items, 27);
-        items = this.awaitContent(content -> isNamed(content.get(15), "diamond") && lore(content.get(29)).contains("Progress: 50 of 100"));
+        this.take(items, 3);
+        items = this.awaitContent(content -> isNamed(content.get(1), "diamond") && lore(content.get(5)).contains("Progress: 50 of 100"));
         expect("start button makes a diamond and progress", true);
-        expect("start button stays in place", isNamed(items.get(27), "lime_dye"));
+        expect("start button stays in place", isNamed(items.get(3), "lime_dye"));
 
-        this.take(items, 28);
-        this.awaitContent(content -> content.get(15).equals(ItemData.AIR));
+        this.take(items, 4);
+        this.awaitContent(content -> content.get(1).equals(ItemData.AIR));
         expect("reset button clears the output", true);
         this.close();
     }
@@ -91,7 +93,7 @@ public final class MenuCheck {
 
         ModalFormResponsePacket response = new ModalFormResponsePacket();
         response.setFormId(form.getFormId());
-        response.setFormData("0");
+        response.setFormData(String.valueOf(button(form, "Open machine")));
         response.setCancelReason(Optional.empty());
         this.client.send(response);
         this.client.await(ContainerOpenPacket.class, open -> true);
@@ -99,17 +101,38 @@ public final class MenuCheck {
         this.close();
     }
 
+    /**
+     * Finds the position of a button in a form, which other mods can add buttons to as well.
+     */
+    private static int button(ModalFormRequestPacket form, String text) {
+        JsonArray buttons = JsonParser.parseString(form.getFormData()).getAsJsonObject().getAsJsonArray("buttons");
+        return IntStream.range(0, buttons.size())
+                .filter(index -> buttons.get(index).getAsJsonObject().get("text").getAsString().contains(text))
+                .findFirst().orElseThrow();
+    }
+
     private List<ItemData> open(String menu) throws InterruptedException {
-        this.client.forget(ContainerOpenPacket.class);
-        this.client.forget(ContainerClosePacket.class);
-        this.client.forget(InventoryContentPacket.class);
-        this.client.runCommand("/hydraulictest " + menu);
-        this.client.await(ContainerOpenPacket.class, open -> true);
+        this.openScreen(menu);
         // Geyser can show the chest before its contents have arrived
         return this.awaitContent(content -> !content.stream().allMatch(ItemData.AIR::equals));
     }
 
-    private void close() throws InterruptedException {
+    /**
+     * Opens a menu with the test mod's command.
+     *
+     * @return the title of the chest it is shown as
+     */
+    String openScreen(String menu) throws InterruptedException {
+        this.client.forget(ContainerOpenPacket.class);
+        this.client.forget(ContainerClosePacket.class);
+        this.client.forget(InventoryContentPacket.class);
+        this.client.forget(BlockEntityDataPacket.class);
+        this.client.runCommand("/hydraulictest " + menu);
+        this.client.await(ContainerOpenPacket.class, open -> true);
+        return this.client.await(BlockEntityDataPacket.class, chest -> chest.getData().containsKey("CustomName")).getData().getString("CustomName");
+    }
+
+    void close() throws InterruptedException {
         ContainerOpenPacket open = this.client.await(ContainerOpenPacket.class, packet -> true);
         ContainerClosePacket packet = new ContainerClosePacket();
         packet.setId(open.getId());

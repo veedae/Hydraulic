@@ -44,6 +44,8 @@ public sealed interface MenuCell {
     enum Display implements MenuCell {
         /** Fills a gap between slots. */
         FILLER,
+        /** Isn't on the screen. */
+        EMPTY,
         /** Lists the menu's values, such as its progress. */
         INFO
     }

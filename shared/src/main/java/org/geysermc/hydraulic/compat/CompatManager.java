@@ -1,15 +1,20 @@
 package org.geysermc.hydraulic.compat;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.MenuType;
 import org.geysermc.hydraulic.Constants;
+import org.geysermc.hydraulic.menu.screen.ScreenLayout;
 import org.geysermc.hydraulic.platform.HydraulicBootstrap;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,27 +28,34 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Finds the compat folders, which fix what Hydraulic can't convert on its own for a mod.
  * <p>
  * The folder for a mod is {@code hydraulic/<mod id>} in any mod's jar, or {@code compat/<mod id>} in Hydraulic's
- * config folder. Its {@value #DEFINITION_FILE} is read as a {@link CompatDefinition}, and its {@code assets} are used
- * instead of the mod's own.
+ * config folder. Its {@value #DEFINITION_FILE} is read as a {@link CompatDefinition}, its {@value #SCREENS_FILE} has
+ * the {@link ScreenLayout} of menus, and its {@code assets} are used instead of the mod's own.
  */
 public class CompatManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(CompatManager.class);
 
     private static final String DEFINITION_FILE = "compat.json";
+    private static final String SCREENS_FILE = "screens.json";
+    private static final Codec<Map<Identifier, ScreenLayout>> SCREENS_CODEC = Codec.unboundedMap(Identifier.CODEC, ScreenLayout.CODEC);
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
+    private final Path configFolder;
     private final Map<String, ModInfo> mods = new LinkedHashMap<>();
     private final Map<Identifier, MenuCompat> menus = new HashMap<>();
     private final Map<String, List<ActionCompat>> actions = new HashMap<>();
+    private final Map<Identifier, ScreenLayout> screens = new HashMap<>();
 
     public CompatManager(@NotNull HydraulicBootstrap bootstrap) {
         // The first one found wins, so what a server owner adds comes before what mods ship
+        this.configFolder = bootstrap.dataFolder(Constants.MOD_ID).resolve("compat");
         List<Path> parents = new ArrayList<>();
-        parents.add(bootstrap.dataFolder(Constants.MOD_ID).resolve("compat"));
+        parents.add(this.configFolder);
         for (ModInfo mod : bootstrap.allMods()) {
             mod.roots().forEach(root -> parents.add(root.resolve("hydraulic")));
         }
@@ -51,17 +63,26 @@ public class CompatManager {
         for (ModInfo mod : bootstrap.allMods()) {
             List<Path> folders = parents.stream().map(parent -> parent.resolve(mod.id())).filter(Files::isDirectory).toList();
             this.mods.put(mod.id(), mod.withOverrides(folders));
-            folders.stream().map(folder -> folder.resolve(DEFINITION_FILE)).filter(Files::exists).forEach(file -> this.load(mod, file));
+            for (Path folder : folders) {
+                CompatDefinition definition = load(folder.resolve(DEFINITION_FILE), CompatDefinition.CODEC, CompatDefinition.EMPTY);
+                definition.menus().forEach(this.menus::putIfAbsent);
+                this.actions.computeIfAbsent(mod.id(), id -> new ArrayList<>()).addAll(definition.actions());
+                load(folder.resolve(SCREENS_FILE), SCREENS_CODEC, Map.of()).forEach(this.screens::putIfAbsent);
+            }
         }
     }
 
-    private void load(@NotNull ModInfo mod, @NotNull Path file) {
+    @NotNull
+    private static <T> T load(@NotNull Path file, @NotNull Codec<T> codec, @NotNull T fallback) {
+        if (!Files.exists(file)) {
+            return fallback;
+        }
+
         try (Reader reader = Files.newBufferedReader(file)) {
-            CompatDefinition definition = CompatDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).getOrThrow(JsonParseException::new);
-            definition.menus().forEach(this.menus::putIfAbsent);
-            this.actions.computeIfAbsent(mod.id(), id -> new ArrayList<>()).addAll(definition.actions());
+            return codec.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).getOrThrow(JsonParseException::new);
         } catch (IOException | JsonParseException e) {
             LOGGER.error("Failed to load {}", file.toUri(), e);
+            return fallback;
         }
     }
 
@@ -96,5 +117,40 @@ public class CompatManager {
     @NotNull
     public List<ActionCompat> actions(@NotNull String modId) {
         return this.actions.getOrDefault(modId, List.of());
+    }
+
+    /**
+     * Gets where the Java screen of a menu has its slots.
+     *
+     * @param type the menu type
+     * @return the layout, or {@code null} if no compat folder has it
+     */
+    @Nullable
+    public ScreenLayout screen(@NotNull Identifier type) {
+        return this.screens.get(type);
+    }
+
+    /**
+     * Saves where the Java screen of a menu has its slots, so the menu's pack can have a screen like it from the next
+     * start on.
+     *
+     * @param type the menu type
+     * @param layout the layout
+     */
+    public void learnScreen(@NotNull Identifier type, @NotNull ScreenLayout layout) {
+        if (this.screens.putIfAbsent(type, layout) != null) {
+            return;
+        }
+
+        Path file = this.configFolder.resolve(type.getNamespace()).resolve(SCREENS_FILE);
+        Map<Identifier, ScreenLayout> known = new TreeMap<>(load(file, SCREENS_CODEC, Map.of()));
+        known.put(type, layout);
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, GSON.toJson(SCREENS_CODEC.encodeStart(JsonOps.INSTANCE, known).getOrThrow()));
+            LOGGER.info("Saved the layout of {}, its screen will look like the Java one after a restart", type);
+        } catch (IOException e) {
+            LOGGER.error("Failed to save {}", file, e);
+        }
     }
 }

@@ -7,6 +7,10 @@ import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.blocks.BlockInput;
+import net.minecraft.commands.arguments.blocks.BlockStateArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -15,6 +19,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -22,6 +27,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.geysermc.hydraulic.fabric.test.menu.MachineMenu;
 import org.geysermc.hydraulic.fabric.test.menu.StorageMenu;
 
@@ -60,7 +69,9 @@ public class ModMenus {
 
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> dispatcher.register(Commands.literal("hydraulictest")
                 .then(Commands.literal("machine").executes(command -> open(command.getSource().getPlayerOrException(), MACHINE_PROVIDER)))
-                .then(Commands.literal("storage").executes(command -> open(command.getSource().getPlayerOrException(), STORAGE_PROVIDER)))));
+                .then(Commands.literal("storage").executes(command -> open(command.getSource().getPlayerOrException(), STORAGE_PROVIDER)))
+                .then(Commands.literal("block").then(Commands.argument("block", BlockStateArgument.block(context))
+                        .executes(command -> use(command.getSource().getPlayerOrException(), BlockStateArgument.getBlock(command, "block")))))));
     }
 
     /**
@@ -74,6 +85,16 @@ public class ModMenus {
         public Type<OpenMachinePayload> type() {
             return TYPE;
         }
+    }
+
+    /**
+     * Places a block above the player and uses it, to open the menus of other mods.
+     */
+    private static int use(ServerPlayer player, BlockInput block) {
+        BlockPos pos = player.blockPosition().above(3);
+        block.place(player.level(), pos, Block.UPDATE_ALL);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        return player.gameMode.useItemOn(player, player.level(), ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit).consumesAction() ? 1 : 0;
     }
 
     private static int open(ServerPlayer player, MenuProvider provider) {

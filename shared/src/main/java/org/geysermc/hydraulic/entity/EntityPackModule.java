@@ -34,12 +34,10 @@ import org.geysermc.pack.bedrock.resource.sounds.entitysounds.entities.Events;
 import org.geysermc.pack.converter.pipeline.AssetConverters;
 import org.geysermc.pack.converter.pipeline.ConverterPipeline;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URLClassLoader;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -74,7 +72,7 @@ public class EntityPackModule extends TexturePackModule<EntityPackModule> {
     }
 
     private void preProcess(@NotNull PackPreProcessContext<EntityPackModule> context) {
-        ConduitContext conduit = this.createContext(context);
+        ConduitContext conduit = context.modCode();
         if (conduit == null) {
             return;
         }
@@ -247,34 +245,6 @@ public class EntityPackModule extends TexturePackModule<EntityPackModule> {
 
     private static String textureKey(int variant) {
         return variant == 0 ? DEFAULT_TEXTURE : "variant" + variant;
-    }
-
-    @Nullable
-    private ConduitContext createContext(@NotNull PackPreProcessContext<EntityPackModule> context) {
-        Collection<Path> origin = context.mod().origin();
-        if (origin.isEmpty()) {
-            context.logger().debug("Mod {} has no jar on disk, skipping entity scan", context.mod().id());
-            return null;
-        }
-
-        context.logger().debug("Scanning {} for entities", origin);
-        ConduitContext conduit = ConduitContext.load(origin.toArray(Path[]::new));
-
-        // A JiJ'd mod reports the jar it is nested inside, so its own classes are in a nested jar.
-        for (Path jar : origin) {
-            if (Files.isRegularFile(jar)) {
-                conduit.addNestedJars(jar, "META-INF/jars");
-            }
-        }
-
-        // Other mods' jars are resolved against but never scanned, as registrations are often routed through a library.
-        for (Path jar : context.hydraulic().modJars()) {
-            if (!origin.contains(jar)) {
-                conduit.addContextJar(jar);
-            }
-        }
-
-        return conduit;
     }
 
     @Override

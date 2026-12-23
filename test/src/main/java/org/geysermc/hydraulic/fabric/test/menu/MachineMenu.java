@@ -38,6 +38,10 @@ public class MachineMenu extends AbstractContainerMenu {
         this.progress.set(1, 100);
     }
 
+    public int progress() {
+        return this.progress.get(0);
+    }
+
     @Override
     public boolean clickMenuButton(Player player, int button) {
         switch (button) {

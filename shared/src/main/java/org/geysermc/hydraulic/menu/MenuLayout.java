@@ -3,6 +3,7 @@ package org.geysermc.hydraulic.menu;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import org.geysermc.hydraulic.compat.MenuCompat;
+import org.geysermc.hydraulic.menu.screen.ScreenLayout;
 import org.geysermc.hydraulic.mixin.minecraft.AbstractContainerMenuAccessor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -23,6 +24,8 @@ import java.util.List;
 public record MenuLayout(@NotNull List<List<MenuCell>> pages) {
     private static final int COLUMNS = 9;
     private static final int MAX_ROWS = 6;
+    /** How many cells a chest has at most. */
+    public static final int MAX_CELLS = MAX_ROWS * COLUMNS;
     private static final int INVENTORY_SIZE = 36;
 
     private static final int SLOT_PIXELS = 18;
@@ -39,29 +42,46 @@ public record MenuLayout(@NotNull List<List<MenuCell>> pages) {
      * @param inventorySlot the slot of the player's inventory it shows, or -1 if it shows something else
      */
     public record SlotInfo(int index, int x, int y, int inventorySlot) {
+        /**
+         * Gets whether Bedrock shows the slot below the chest instead of in it.
+         *
+         * @return whether it is in the player's main inventory or hotbar
+         */
+        public boolean isInventory() {
+            return this.inventorySlot >= 0 && this.inventorySlot < INVENTORY_SIZE;
+        }
     }
 
     /**
-     * Creates the layout for a menu, with its buttons and values below its slots.
+     * Gets the slots a menu shows.
      *
      * @param menu the menu
-     * @param compat the fixes for the menu
-     * @return the layout
+     * @return the slots
      */
     @NotNull
-    public static MenuLayout of(@NotNull AbstractContainerMenu menu, @NotNull MenuCompat compat) {
-        List<SlotInfo> slots = menu.slots.stream()
+    public static List<SlotInfo> slots(@NotNull AbstractContainerMenu menu) {
+        return menu.slots.stream()
                 .filter(slot -> slot.isActive() && slot.x > HIDDEN_PIXELS && slot.y > HIDDEN_PIXELS)
                 .map(slot -> new SlotInfo(slot.index, slot.x, slot.y, slot.container instanceof Inventory ? slot.getContainerSlot() : -1))
                 .toList();
+    }
 
+    /**
+     * Gets the cells for the parts of a menu that aren't slots.
+     *
+     * @param menu the menu
+     * @param compat the fixes for the menu
+     * @return its buttons and values
+     */
+    @NotNull
+    public static List<MenuCell> extras(@NotNull AbstractContainerMenu menu, @NotNull MenuCompat compat) {
         List<MenuCell> extras = new ArrayList<>();
         List<MenuCompat.Button> buttons = compat.buttons().isEmpty() ? MenuButtons.of(menu) : compat.buttons();
         buttons.forEach(button -> extras.add(new MenuCell.Button(button)));
         if (!((AbstractContainerMenuAccessor) menu).hydraulic$dataSlots().isEmpty()) {
             extras.add(MenuCell.Display.INFO);
         }
-        return create(slots, extras);
+        return extras;
     }
 
     /**
@@ -73,15 +93,8 @@ public record MenuLayout(@NotNull List<List<MenuCell>> pages) {
      */
     @NotNull
     public static MenuLayout create(@NotNull List<SlotInfo> slots, @NotNull List<MenuCell> extras) {
-        List<MenuCell> inventory = emptyInventory();
-        List<SlotInfo> menuSlots = new ArrayList<>();
-        for (SlotInfo slot : slots) {
-            if (slot.inventorySlot() >= 0 && slot.inventorySlot() < INVENTORY_SIZE) {
-                inventory.set(inventoryCell(slot.inventorySlot()), new MenuCell.Slot(slot.index()));
-            } else {
-                menuSlots.add(slot);
-            }
-        }
+        List<MenuCell> inventory = inventory(slots);
+        List<SlotInfo> menuSlots = slots.stream().filter(slot -> !slot.isInventory()).toList();
 
         List<MenuCell> chest = arrangeLikeJava(menuSlots);
         if (chest == null || rows(chest) + rows(extras) > MAX_ROWS) {
@@ -96,6 +109,46 @@ public record MenuLayout(@NotNull List<List<MenuCell>> pages) {
         page = padded(page);
         page.addAll(inventory);
         return new MenuLayout(List.of(page));
+    }
+
+    /**
+     * Creates the layout for a menu whose Bedrock screen looks like its Java one. The chest has the slots in the order
+     * of the screen, then the extras.
+     *
+     * @param screen where the screen has its slots
+     * @param slots the menu's slots
+     * @param extras cells to add next to the screen, such as buttons
+     * @return the layout, or {@code null} if the menu has other slots than the screen
+     */
+    @Nullable
+    public static MenuLayout onScreen(@NotNull ScreenLayout screen, @NotNull List<SlotInfo> slots, @NotNull List<MenuCell> extras) {
+        List<MenuCell> page = new ArrayList<>(Collections.nCopies(screenRows(screen) * COLUMNS, MenuCell.Display.EMPTY));
+        if (screen.slots().size() + extras.size() > page.size()) {
+            return null;
+        }
+
+        for (SlotInfo slot : slots) {
+            if (!slot.isInventory()) {
+                int cell = screen.slots().indexOf(ScreenLayout.Position.of(slot));
+                if (cell == -1) {
+                    return null;
+                }
+                page.set(cell, new MenuCell.Slot(slot.index()));
+            }
+        }
+        copy(extras, page, screen.slots().size());
+        page.addAll(inventory(slots));
+        return new MenuLayout(List.of(page));
+    }
+
+    /**
+     * Gets how many rows the chest behind a screen has, leaving space for extras.
+     *
+     * @param screen where the screen has its slots
+     * @return the number of rows
+     */
+    public static int screenRows(@NotNull ScreenLayout screen) {
+        return Math.min(MAX_ROWS, (screen.slots().size() + COLUMNS - 1) / COLUMNS + 1);
     }
 
     /**
@@ -172,12 +225,16 @@ public record MenuLayout(@NotNull List<List<MenuCell>> pages) {
         }
     }
 
+    /**
+     * Gets the cells below the chest, where slots the menu doesn't have can't be used.
+     */
     @NotNull
-    private static List<MenuCell> emptyInventory() {
+    private static List<MenuCell> inventory(@NotNull List<SlotInfo> slots) {
         List<MenuCell> cells = fillers(INVENTORY_SIZE);
         for (int slot = 0; slot < INVENTORY_SIZE; slot++) {
             cells.set(inventoryCell(slot), new MenuCell.InventorySlot(slot));
         }
+        slots.stream().filter(SlotInfo::isInventory).forEach(slot -> cells.set(inventoryCell(slot.inventorySlot()), new MenuCell.Slot(slot.index())));
         return cells;
     }
 

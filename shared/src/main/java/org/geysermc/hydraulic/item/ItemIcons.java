@@ -1,12 +1,12 @@
 package org.geysermc.hydraulic.item;
 
+import org.geysermc.hydraulic.util.ImageUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
 
@@ -41,9 +41,7 @@ final class ItemIcons {
                 return null;
             }
 
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            ImageIO.write(icon, "png", out);
-            return out.toByteArray();
+            return ImageUtil.toPng(icon);
         } catch (IOException e) {
             return null;
         }

@@ -1,11 +1,13 @@
 package org.geysermc.hydraulic.menu;
 
+import org.geysermc.hydraulic.menu.screen.ScreenLayout;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MenuLayoutTest {
@@ -87,6 +89,22 @@ class MenuLayoutTest {
 
     private static int cellOf(MenuLayout layout, int page, int slot) {
         return layout.pages().get(page).indexOf(new MenuCell.Slot(slot));
+    }
+
+    @Test
+    void putsSlotsInTheOrderOfTheScreen() {
+        ScreenLayout screen = ScreenLayout.of("Menu", List.of(slot(0, 116, 35), slot(1, 44, 17)));
+
+        List<MenuCell> page = MenuLayout.onScreen(screen, List.of(slot(0, 116, 35), slot(1, 44, 17)), List.of(MenuCell.Display.INFO)).pages().getFirst();
+
+        assertEquals(List.of(new MenuCell.Slot(1), new MenuCell.Slot(0), MenuCell.Display.INFO, MenuCell.Display.EMPTY), page.subList(0, 4));
+    }
+
+    @Test
+    void hasNoLayoutForAScreenWithOtherSlots() {
+        ScreenLayout screen = ScreenLayout.of("Menu", List.of(slot(0, 116, 35)));
+
+        assertNull(MenuLayout.onScreen(screen, List.of(slot(0, 44, 17)), List.of()));
     }
 
     private static MenuLayout.SlotInfo slot(int index, int x, int y) {

@@ -23,6 +23,9 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import org.geysermc.hydraulic.HydraulicImpl;
 import org.geysermc.hydraulic.compat.MenuCompat;
+import org.geysermc.hydraulic.menu.screen.MenuScreen;
+import org.geysermc.hydraulic.menu.screen.MenuScreens;
+import org.geysermc.hydraulic.menu.screen.ScreenLayout;
 import org.geysermc.hydraulic.mixin.minecraft.AbstractContainerMenuAccessor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -104,7 +107,7 @@ public final class MenuTranslator {
         if (type == null) {
             this.menu = menu;
             this.compat = HydraulicImpl.instance().compat().menu(menu.getType());
-            this.layout = MenuLayout.of(menu, this.compat);
+            this.layout = this.layout(menu);
             this.page = 0;
             this.values = new int[((AbstractContainerMenuAccessor) menu).hydraulic$dataSlots().size()];
             type = CHESTS.get(this.layout.rows() - 1);
@@ -112,6 +115,27 @@ public final class MenuTranslator {
 
         this.player.connection.send(new ClientboundOpenScreenPacket(menu.containerId, type, this.title));
         this.title = null;
+    }
+
+    /**
+     * Creates the layout for a menu, choosing the Bedrock screen that looks like its Java one if there is one.
+     */
+    @NotNull
+    private MenuLayout layout(@NotNull AbstractContainerMenu menu) {
+        List<MenuLayout.SlotInfo> slots = MenuLayout.slots(menu);
+        List<MenuCell> extras = MenuLayout.extras(menu, this.compat);
+        Identifier type = BuiltInRegistries.MENU.getKey(menu.getType());
+        if (MenuScreens.isUnknown(type)) {
+            HydraulicImpl.instance().compat().learnScreen(type, ScreenLayout.of(menu));
+        }
+
+        MenuScreen screen = MenuScreens.get(type);
+        MenuLayout layout = screen == null ? null : MenuLayout.onScreen(screen.layout(), slots, extras);
+        if (layout != null) {
+            this.title = screen.mark(this.title);
+            return layout;
+        }
+        return MenuLayout.create(slots, extras);
     }
 
     /**
@@ -183,6 +207,7 @@ public final class MenuTranslator {
             case MenuCell.TurnPage(int page) -> MenuItems.turnPage(page);
             case MenuCell.Display.INFO -> MenuItems.info(this.values, this.compat.info());
             case MenuCell.Display.FILLER -> MenuItems.filler();
+            case MenuCell.Display.EMPTY -> ItemStack.EMPTY;
         };
     }
 

@@ -5,13 +5,18 @@ import net.minecraft.core.DefaultedRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import org.geysermc.conduit.ConduitContext;
 import org.geysermc.hydraulic.HydraulicImpl;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.geysermc.hydraulic.storage.ModStorage;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -110,5 +115,37 @@ public class PackContext<T extends PackModule<T>> {
             return registry.get(k).get().value();
         });
     }
-}
 
+    /**
+     * Opens the mod's code for reading, including what only runs on the client.
+     *
+     * @return the code, or {@code null} if the mod has no jar on disk
+     */
+    @Nullable
+    public ConduitContext modCode() {
+        Collection<Path> origin = this.mod.origin();
+        if (origin.isEmpty()) {
+            this.logger.debug("Mod {} has no jar on disk, so its code can't be read", this.mod.id());
+            return null;
+        }
+
+        this.logger.debug("Scanning {}", origin);
+        ConduitContext conduit = ConduitContext.load(origin.toArray(Path[]::new));
+
+        // A JiJ'd mod reports the jar it is nested inside, so its own classes are in a nested jar.
+        for (Path jar : origin) {
+            if (Files.isRegularFile(jar)) {
+                conduit.addNestedJars(jar, "META-INF/jars");
+            }
+        }
+
+        // Other mods' jars are resolved against but never scanned, as registrations are often routed through a library.
+        for (Path jar : this.hydraulic.modJars()) {
+            if (!origin.contains(jar)) {
+                conduit.addContextJar(jar);
+            }
+        }
+
+        return conduit;
+    }
+}

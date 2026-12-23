@@ -26,6 +26,14 @@ public final class ValueEvaluator {
     private final Map<String, Optional<Field>> fields = new ConcurrentHashMap<>();
 
     /**
+     * Stands in for an object that only exists on the client.
+     *
+     * @param fields the fields whose value is known, by name
+     */
+    public record ClientObject(@NotNull Map<String, Object> fields) {
+    }
+
+    /**
      * Evaluates a value.
      *
      * @param value the value, reading {@code subject} as {@link Value.Parameter} zero or {@link Value.This}
@@ -41,6 +49,9 @@ public final class ValueEvaluator {
             case Value.This _ -> subject;
             case Value.InstanceField(Value receiver, String _, String name) -> {
                 Object target = this.evaluate(receiver, subject);
+                if (target instanceof ClientObject(Map<String, Object> known) && known.containsKey(name)) {
+                    yield known.get(name);
+                }
                 yield get(this.field(target == null ? null : target.getClass(), name), target);
             }
             case Value.Field(String owner, String name) -> get(this.field(type(owner, subject), name), null);
