@@ -80,3 +80,4 @@ include(":fabric")
 include(":neoforge")
 
 include(":test")
+include(":test-client")

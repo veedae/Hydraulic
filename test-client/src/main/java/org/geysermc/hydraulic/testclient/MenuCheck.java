@@ -1,0 +1,135 @@
+package org.geysermc.hydraulic.testclient;
+
+import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerSlotType;
+import org.cloudburstmc.protocol.bedrock.data.inventory.FullContainerName;
+import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
+import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.ItemStackRequest;
+import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.ItemStackRequestSlotData;
+import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.action.ItemStackRequestAction;
+import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.action.TakeAction;
+import org.cloudburstmc.protocol.bedrock.packet.ContainerClosePacket;
+import org.cloudburstmc.protocol.bedrock.packet.ContainerOpenPacket;
+import org.cloudburstmc.protocol.bedrock.packet.InventoryContentPacket;
+import org.cloudburstmc.protocol.bedrock.packet.ItemStackRequestPacket;
+
+import java.net.InetSocketAddress;
+import java.util.List;
+import java.util.function.Predicate;
+
+/**
+ * Opens the menus of the test mod as a Bedrock player and uses them.
+ */
+public final class MenuCheck {
+    private static final int CURSOR = 0;
+    private static final int SERVER_TICK_MILLIS = 50;
+
+    private final BedrockTestClient client;
+    private int nextRequest = -1;
+
+    private MenuCheck(BedrockTestClient client) {
+        this.client = client;
+    }
+
+    public static void main(String[] args) throws InterruptedException {
+        try (BedrockTestClient client = new BedrockTestClient("MenuCheck")) {
+            client.join(new InetSocketAddress("127.0.0.1", args.length > 0 ? Integer.parseInt(args[0]) : 19132));
+            MenuCheck check = new MenuCheck(client);
+            check.machine();
+            check.storage();
+        }
+        System.out.println("All menu checks passed");
+    }
+
+    /**
+     * Cells of the machine: inputs at 2 and 20, the output at 15, and the buttons in the row below at 27 and 28.
+     */
+    private void machine() throws InterruptedException {
+        List<ItemData> items = this.open("machine");
+        expect("machine keeps its gaps", isNamed(items.get(0), "stained_glass_pane"));
+        expect("machine starts without output", items.get(15).equals(ItemData.AIR));
+        expect("machine has its buttons", isNamed(items.get(27), "stone_button") && isNamed(items.get(28), "stone_button"));
+
+        this.take(items, 27);
+        items = this.awaitContent(content -> isNamed(content.get(15), "diamond"));
+        expect("start button makes a diamond", true);
+        expect("start button stays in place", isNamed(items.get(27), "stone_button"));
+
+        this.take(items, 28);
+        this.awaitContent(content -> content.get(15).equals(ItemData.AIR));
+        expect("reset button clears the output", true);
+        this.close();
+    }
+
+    private void storage() throws InterruptedException {
+        List<ItemData> items = this.open("storage");
+        expect("storage has a next page", isNamed(items.get(53), "arrow"));
+        expect("storage has no previous page yet", !isNamed(items.get(45), "arrow"));
+
+        this.take(items, 53);
+        items = this.awaitContent(content -> isNamed(content.get(45), "arrow"));
+        expect("storage turns to page 2", isNamed(items.get(53), "arrow"));
+
+        this.take(items, 53);
+        items = this.awaitContent(content -> !isNamed(content.get(53), "arrow"));
+        expect("storage ends at page 3", isNamed(items.get(45), "arrow"));
+        this.close();
+    }
+
+    private List<ItemData> open(String menu) throws InterruptedException {
+        this.client.forget(ContainerOpenPacket.class);
+        this.client.forget(ContainerClosePacket.class);
+        this.client.forget(InventoryContentPacket.class);
+        this.client.runCommand("/hydraulictest " + menu);
+        this.client.await(ContainerOpenPacket.class, open -> true);
+        return this.awaitContent(content -> true);
+    }
+
+    private void close() throws InterruptedException {
+        ContainerOpenPacket open = this.client.await(ContainerOpenPacket.class, packet -> true);
+        ContainerClosePacket packet = new ContainerClosePacket();
+        packet.setId(open.getId());
+        packet.setType(open.getType());
+        this.client.send(packet);
+        this.client.await(ContainerClosePacket.class, ContainerClosePacket::isServerInitiated);
+        // The server can run a command sent in the same tick first, and would then close the menu that opened
+        Thread.sleep(SERVER_TICK_MILLIS * 2);
+    }
+
+    private List<ItemData> awaitContent(Predicate<List<ItemData>> matches) throws InterruptedException {
+        ContainerOpenPacket open = this.client.await(ContainerOpenPacket.class, packet -> true);
+        return this.client.await(InventoryContentPacket.class, content -> content.getContainerId() == open.getId() && matches.test(content.getContents())).getContents();
+    }
+
+    /**
+     * Picks up what is in a slot of the open chest.
+     */
+    private void take(List<ItemData> items, int slot) {
+        ItemData item = items.get(slot);
+        ItemStackRequestAction action = new TakeAction(
+                item.getCount(),
+                slot(ContainerSlotType.LEVEL_ENTITY, slot, item.getNetId()),
+                slot(ContainerSlotType.CURSOR, CURSOR, 0)
+        );
+        ItemStackRequestPacket packet = new ItemStackRequestPacket();
+        packet.getRequests().add(new ItemStackRequest(this.nextRequest, new ItemStackRequestAction[] { action }, new String[0]));
+        this.nextRequest -= 2;
+
+        this.client.forget(InventoryContentPacket.class);
+        this.client.send(packet);
+    }
+
+    private static ItemStackRequestSlotData slot(ContainerSlotType container, int slot, int netId) {
+        return new ItemStackRequestSlotData(container, slot, netId, new FullContainerName(container, null));
+    }
+
+    private static boolean isNamed(ItemData item, String name) {
+        return item.getDefinition().getIdentifier().endsWith(name);
+    }
+
+    private static void expect(String what, boolean passed) {
+        if (!passed) {
+            throw new IllegalStateException("Failed: " + what);
+        }
+        System.out.println("Passed: " + what);
+    }
+}
