@@ -10,6 +10,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -335,7 +336,10 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
             // Bedrock uses the first value of each property as the default state (which is
             // also what the item icon renders), so put the Java default value first
             BlockState defaultState = block.defaultBlockState();
-            for (Property<?> property : block.getStateDefinition().getProperties()) {
+            boolean fluid = block instanceof LiquidBlock;
+            // Fluids have a geometry for every level
+            VisibleProperties visible = VisibleProperties.of(block, state -> fluid ? state : this.look(context, blockLocation, state));
+            for (Property<?> property : visible.properties()) {
                 if (property instanceof IntegerProperty intProperty) {
                     builder.intProperty(property.getName(), defaultFirst(intProperty, defaultState));
                 } else if (property instanceof BooleanProperty) {
@@ -350,7 +354,6 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
             }
 
             String renderMethod = renderMethods.getOrDefault(blockLocation.toString(), "opaque");
-            boolean fluid = block instanceof LiquidBlock;
 
             // Calculate the base selection and collision boxes for the block
             BoxComponent baseSelectionBox = createBoxComponent(defaultState.getShape(new SingletonBlockGetter(defaultState), BlockPos.ZERO), 0, 0, true);
@@ -358,7 +361,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
             List<CustomBlockPermutation> permutations = new ArrayList<>();
             CustomBlockComponents.Builder baseComponentBuilder = CustomBlockComponents.builder();
-            for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+            for (BlockState state : visible.states()) {
                 ModelDefinition definition = getModel(context, blockLocation, state);
                 if (definition == null) {
                     continue;
@@ -479,17 +482,17 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     context.logger().warn("Could not find material for block {}", key);
                 }
 
-                // No properties exist on this state, so there's only one
+                // No properties are visible on this block, so there's only one
                 // blockstate that can exist. Update the base builder so that
                 // the code that creates the component for the base block
                 // persists everything we did above
-                if (state.getProperties().isEmpty()) {
+                if (visible.properties().isEmpty()) {
                     baseComponentBuilder = componentsBuilder;
                     continue;
                 }
 
                 List<String> conditions = new ArrayList<>();
-                for (Property<?> property : state.getProperties()) {
+                for (Property<?> property : visible.properties()) {
                     String propValue = StateMatcher.value(state, property);
                     if (property instanceof EnumProperty<?>) {
                         propValue = "'" + propValue + "'";
@@ -526,7 +529,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
             int blockId = registry.getId(block);
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 CustomBlockState.Builder stateBuilder = blockData.blockStateBuilder();
-                for (Property<?> property : state.getProperties()) {
+                for (Property<?> property : visible.properties()) {
                     if (property instanceof IntegerProperty intProperty) {
                         stateBuilder.intProperty(property.getName(), state.getValue(intProperty));
                     } else if (property instanceof BooleanProperty booleanProperty) {
@@ -571,6 +574,23 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 event.registerOverride(javaBlockStateBuilder.build(), customBlockState);
             }
         }
+    }
+
+    /**
+     * Gets everything that can differ between the Bedrock permutations of two block states.
+     */
+    @NotNull
+    private Look look(@NotNull PackContext<?> context, @NotNull Identifier blockLocation, @NotNull BlockState state) {
+        ModelDefinition definition = getModel(context, blockLocation, state);
+        BlockGetter level = new SingletonBlockGetter(state);
+        return new Look(
+                definition == null ? null : definition.variants(),
+                definition == null ? null : definition.boneVisibility(),
+                state.getShape(level, BlockPos.ZERO).toAabbs(),
+                state.getCollisionShape(level, BlockPos.ZERO).toAabbs(),
+                state.getLightEmission(),
+                Arrays.stream(Direction.values()).allMatch(direction -> state.skipRendering(state, direction))
+        );
     }
 
     @Nullable
@@ -886,5 +906,9 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         }
 
         return box;
+    }
+
+    private record Look(@Nullable List<Variant> variants, @Nullable Map<String, String> boneVisibility, @NotNull List<AABB> shape,
+                        @NotNull List<AABB> collision, int light, boolean hidesFaces) {
     }
 }
