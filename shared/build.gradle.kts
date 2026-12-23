@@ -64,6 +64,7 @@ dependencies {
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.mojava)
+    testRuntimeOnly(libs.geyser.api)
     testRuntimeOnly(libs.junit.launcher)
 }
 

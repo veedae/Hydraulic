@@ -17,6 +17,7 @@ import org.geysermc.hydraulic.pack.context.PackEventContext;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.pack.context.PackPreProcessContext;
 import org.geysermc.hydraulic.pack.converter.CustomModelConverter;
+import org.geysermc.hydraulic.pack.converter.MultipartModelConverter;
 import org.geysermc.hydraulic.pack.converter.UvLockModelConverter;
 import org.geysermc.hydraulic.pack.modules.MetadataPackModule;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
@@ -130,6 +131,11 @@ public class PackManager {
         ));
         this.packConverters.add(AssetConverters.create(
                 new UvLockModelConverter(this.modelProvider),
+                AssetConverters.MODEL,
+                AssetConverters.MODEL
+        ));
+        this.packConverters.add(AssetConverters.create(
+                new MultipartModelConverter(this.modelProvider),
                 AssetConverters.MODEL,
                 AssetConverters.MODEL
         ));

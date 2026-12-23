@@ -8,6 +8,7 @@ import team.unnamed.creative.base.Vector3Float;
 import team.unnamed.creative.blockstate.Variant;
 import team.unnamed.creative.model.Element;
 import team.unnamed.creative.model.ElementFace;
+import team.unnamed.creative.model.ElementRotation;
 import team.unnamed.creative.model.Model;
 import team.unnamed.creative.texture.TextureUV;
 
@@ -80,10 +81,7 @@ public final class UvLockBaker {
 
         List<Element> elements = new ArrayList<>(model.elements().size());
         for (Element element : model.elements()) {
-            Vector3Float a = rotate(element.from(), BLOCK_CENTER, xTurns, yTurns);
-            Vector3Float b = rotate(element.to(), BLOCK_CENTER, xTurns, yTurns);
-            Vector3Float from = new Vector3Float(Math.min(a.x(), b.x()), Math.min(a.y(), b.y()), Math.min(a.z(), b.z()));
-            Vector3Float to = new Vector3Float(Math.max(a.x(), b.x()), Math.max(a.y(), b.y()), Math.max(a.z(), b.z()));
+            Element rotated = rotateBounds(element, xTurns, yTurns);
 
             Map<CubeFace, ElementFace> faces = new EnumMap<>(CubeFace.class);
             for (Map.Entry<CubeFace, ElementFace> entry : element.faces().entrySet()) {
@@ -95,17 +93,13 @@ public final class UvLockBaker {
                 // Only default UVs are locked, custom UVs are kept as they are
                 boolean defaultUv = face.uv() == null || uvEquals(face.uv(), DefaultUvs.defaultUv(direction, element.from(), element.to()));
                 if (defaultUv) {
-                    faces.put(rotatedDirection, ElementFace.face(DefaultUvs.defaultUv(rotatedDirection, from, to), face.texture(), cullFace, 0, face.tintIndex()));
+                    faces.put(rotatedDirection, ElementFace.face(DefaultUvs.defaultUv(rotatedDirection, rotated.from(), rotated.to()), face.texture(), cullFace, 0, face.tintIndex()));
                 } else {
                     faces.put(rotatedDirection, ElementFace.face(face.uv(), face.texture(), cullFace, face.rotation(), face.tintIndex()));
                 }
             }
 
-            elements.add(element.toBuilder()
-                    .from(from)
-                    .to(to)
-                    .faces(faces)
-                    .build());
+            elements.add(rotated.toBuilder().faces(faces).build());
         }
 
         return model.toBuilder()
@@ -115,10 +109,27 @@ public final class UvLockBaker {
     }
 
     /**
+     * Rotates the box of an element, including the angle it's tilted by, but not its faces.
+     */
+    static Element rotateBounds(Element element, int xTurns, int yTurns) {
+        Vector3Float a = rotate(element.from(), BLOCK_CENTER, xTurns, yTurns);
+        Vector3Float b = rotate(element.to(), BLOCK_CENTER, xTurns, yTurns);
+        ElementRotation tilt = element.rotation();
+        return element.toBuilder()
+                .from(new Vector3Float(Math.min(a.x(), b.x()), Math.min(a.y(), b.y()), Math.min(a.z(), b.z())))
+                .to(new Vector3Float(Math.max(a.x(), b.x()), Math.max(a.y(), b.y()), Math.max(a.z(), b.z())))
+                .rotation(tilt == null ? null : new ElementRotation(
+                        rotate(tilt.origin(), BLOCK_CENTER, xTurns, yTurns),
+                        rotate(tilt.rotation(), Vector3Float.ZERO, xTurns, yTurns),
+                        tilt.rescale()))
+                .build();
+    }
+
+    /**
      * Rotates a point around a center the same way Java does: X first, then Y.
      * A quarter turn on X maps (y, z) to (z, -y), and a quarter turn on Y maps (x, z) to (-z, x).
      */
-    private static Vector3Float rotate(Vector3Float vector, Vector3Float center, int xTurns, int yTurns) {
+    static Vector3Float rotate(Vector3Float vector, Vector3Float center, int xTurns, int yTurns) {
         Vector3Float v = vector.subtract(center);
         for (int i = 0; i < xTurns; i++) {
             v = new Vector3Float(v.x(), v.z(), -v.y());
@@ -131,7 +142,7 @@ public final class UvLockBaker {
         return v.add(center);
     }
 
-    private static CubeFace rotate(CubeFace face, int xTurns, int yTurns) {
+    static CubeFace rotate(CubeFace face, int xTurns, int yTurns) {
         Vector3Float direction = rotate(Vector3Float.ZERO.with(face.axis(), face.factor()), Vector3Float.ZERO, xTurns, yTurns);
         for (CubeFace candidate : CubeFace.values()) {
             if (direction.get(candidate.axis()) == candidate.factor()) {

@@ -3,14 +3,17 @@ package org.geysermc.hydraulic.block;
 import net.kyori.adventure.key.Key;
 import org.geysermc.pack.converter.type.model.ModelStitcher;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.blockstate.Variant;
 import team.unnamed.creative.model.Model;
 
 import java.util.List;
+import java.util.Map;
 
 public record ModelDefinition(
         @NotNull Model model,
-        @NotNull List<Variant> variants
+        @NotNull List<Variant> variants,
+        @Nullable Map<String, String> boneVisibility
 ) {
 
     /**

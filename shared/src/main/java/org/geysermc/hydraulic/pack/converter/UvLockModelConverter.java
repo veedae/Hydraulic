@@ -6,7 +6,6 @@ import org.geysermc.pack.converter.pipeline.AssetExtractor;
 import org.geysermc.pack.converter.pipeline.ExtractionContext;
 import org.geysermc.pack.converter.type.model.ModelStitcher;
 import team.unnamed.creative.ResourcePack;
-import team.unnamed.creative.blockstate.Selector;
 import team.unnamed.creative.blockstate.Variant;
 import team.unnamed.creative.model.Model;
 
@@ -15,7 +14,6 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Stream;
 
 /**
  * Extracts a baked model for every uvlocked, rotated blockstate variant, see {@link UvLockBaker}.
@@ -30,7 +28,7 @@ public class UvLockModelConverter implements AssetExtractor<Model> {
     @Override
     public Collection<Model> extract(ResourcePack pack, ExtractionContext context) {
         List<Variant> variants = pack.blockStates().stream()
-                .flatMap(state -> Stream.concat(state.variants().values().stream(), state.multipart().stream().map(Selector::variant)))
+                .flatMap(state -> state.variants().values().stream())
                 .flatMap(multiVariant -> multiVariant.variants().stream())
                 .filter(UvLockBaker::needsBaking)
                 .toList();

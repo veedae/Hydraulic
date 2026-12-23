@@ -16,7 +16,7 @@ public class ModelGeneration extends FabricModelProvider {
 
     @Override
     public void generateBlockStateModels(BlockModelGenerators blockModelGenerators) {
-        blockModelGenerators.createTrivialCube(ModBlocks.GOLDEN_BARREL);
+        blockModelGenerators.family(ModBlocks.GOLDEN_BARREL).fence(ModBlocks.GOLDEN_FENCE);
     }
 
     @Override

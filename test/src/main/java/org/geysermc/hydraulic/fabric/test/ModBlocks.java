@@ -8,6 +8,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.PushReaction;
 
@@ -21,6 +22,14 @@ public class ModBlocks {
                     .requiresCorrectToolForDrops()
                     .pushReaction(PushReaction.IMMOVEABLE)
                     .explosionResistance(9999f),
+            true
+    );
+
+    public static final Block GOLDEN_FENCE = register(
+            "golden_fence",
+            FenceBlock::new,
+            BlockBehaviour.Properties.of()
+                    .noOcclusion(),
             true
     );
 
