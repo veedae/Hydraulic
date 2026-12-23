@@ -1,5 +1,6 @@
 package org.geysermc.hydraulic.testclient;
 
+import org.cloudburstmc.nbt.NbtType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerSlotType;
 import org.cloudburstmc.protocol.bedrock.data.inventory.FullContainerName;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
@@ -7,13 +8,17 @@ import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.ItemSt
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.ItemStackRequestSlotData;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.action.ItemStackRequestAction;
 import org.cloudburstmc.protocol.bedrock.data.inventory.itemstack.request.action.TakeAction;
+import org.cloudburstmc.protocol.bedrock.packet.BlockEntityDataPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ContainerClosePacket;
 import org.cloudburstmc.protocol.bedrock.packet.ContainerOpenPacket;
 import org.cloudburstmc.protocol.bedrock.packet.InventoryContentPacket;
 import org.cloudburstmc.protocol.bedrock.packet.ItemStackRequestPacket;
+import org.cloudburstmc.protocol.bedrock.packet.ModalFormRequestPacket;
+import org.cloudburstmc.protocol.bedrock.packet.ModalFormResponsePacket;
 
 import java.net.InetSocketAddress;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
@@ -36,6 +41,7 @@ public final class MenuCheck {
             MenuCheck check = new MenuCheck(client);
             check.machine();
             check.storage();
+            check.actions();
         }
         System.out.println("All menu checks passed");
     }
@@ -45,14 +51,16 @@ public final class MenuCheck {
      */
     private void machine() throws InterruptedException {
         List<ItemData> items = this.open("machine");
+        this.client.await(BlockEntityDataPacket.class, chest -> chest.getData().getString("CustomName").endsWith("Machine"));
+        expect("machine has a translated title", true);
         expect("machine keeps its gaps", isNamed(items.get(0), "stained_glass_pane"));
         expect("machine starts without output", items.get(15).equals(ItemData.AIR));
-        expect("machine has its buttons", isNamed(items.get(27), "stone_button") && isNamed(items.get(28), "stone_button"));
+        expect("machine has its buttons", isNamed(items.get(27), "lime_dye") && isNamed(items.get(28), "barrier"));
 
         this.take(items, 27);
-        items = this.awaitContent(content -> isNamed(content.get(15), "diamond"));
-        expect("start button makes a diamond", true);
-        expect("start button stays in place", isNamed(items.get(27), "stone_button"));
+        items = this.awaitContent(content -> isNamed(content.get(15), "diamond") && lore(content.get(29)).contains("Progress: 50 of 100"));
+        expect("start button makes a diamond and progress", true);
+        expect("start button stays in place", isNamed(items.get(27), "lime_dye"));
 
         this.take(items, 28);
         this.awaitContent(content -> content.get(15).equals(ItemData.AIR));
@@ -75,13 +83,30 @@ public final class MenuCheck {
         this.close();
     }
 
+    private void actions() throws InterruptedException {
+        this.client.forget(ContainerOpenPacket.class);
+        this.client.runCommand("/hydraulic actions");
+        ModalFormRequestPacket form = this.client.await(ModalFormRequestPacket.class, request -> request.getFormData().contains("Open machine"));
+        expect("action list has the test mod's action", true);
+
+        ModalFormResponsePacket response = new ModalFormResponsePacket();
+        response.setFormId(form.getFormId());
+        response.setFormData("0");
+        response.setCancelReason(Optional.empty());
+        this.client.send(response);
+        this.client.await(ContainerOpenPacket.class, open -> true);
+        expect("action opens the machine", true);
+        this.close();
+    }
+
     private List<ItemData> open(String menu) throws InterruptedException {
         this.client.forget(ContainerOpenPacket.class);
         this.client.forget(ContainerClosePacket.class);
         this.client.forget(InventoryContentPacket.class);
         this.client.runCommand("/hydraulictest " + menu);
         this.client.await(ContainerOpenPacket.class, open -> true);
-        return this.awaitContent(content -> true);
+        // Geyser can show the chest before its contents have arrived
+        return this.awaitContent(content -> !content.stream().allMatch(ItemData.AIR::equals));
     }
 
     private void close() throws InterruptedException {
@@ -124,6 +149,10 @@ public final class MenuCheck {
 
     private static boolean isNamed(ItemData item, String name) {
         return item.getDefinition().getIdentifier().endsWith(name);
+    }
+
+    private static String lore(ItemData item) {
+        return item.getTag() == null ? "" : item.getTag().getCompound("display").getList("Lore", NbtType.STRING).toString();
     }
 
     private static void expect(String what, boolean passed) {

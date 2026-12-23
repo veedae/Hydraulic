@@ -6,6 +6,8 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * A mod installed on the server.
@@ -34,6 +36,18 @@ public record ModInfo(
             }
         }
         return null;
+    }
+
+    /**
+     * Puts folders in front of the mod's own roots, so their files are used instead of the mod's.
+     *
+     * @param overrides the folders
+     * @return the mod with the folders added
+     */
+    @NotNull
+    public ModInfo withOverrides(@NotNull Collection<Path> overrides) {
+        List<Path> allRoots = Stream.concat(overrides.stream(), this.roots.stream()).toList();
+        return new ModInfo(this.id, this.namespace, this.name, this.version, this.iconPath, allRoots, this.origin, this.library);
     }
 
     @Override

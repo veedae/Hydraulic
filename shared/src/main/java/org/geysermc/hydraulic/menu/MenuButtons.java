@@ -1,6 +1,8 @@
 package org.geysermc.hydraulic.menu;
 
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.Items;
+import org.geysermc.hydraulic.compat.MenuCompat;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,15 +49,17 @@ final class MenuButtons {
      * Gets the buttons a menu reacts to.
      *
      * @param menu the menu
-     * @return the IDs of its buttons, in order
+     * @return its buttons, ordered by their IDs
      */
     @NotNull
-    static SortedSet<Integer> ids(@NotNull AbstractContainerMenu menu) {
-        return CACHE.computeIfAbsent(menu.getClass(), MenuButtons::find);
+    static List<MenuCompat.Button> of(@NotNull AbstractContainerMenu menu) {
+        return CACHE.computeIfAbsent(menu.getClass(), MenuButtons::findIds).stream()
+                .map(id -> new MenuCompat.Button(id, "Button " + (id + 1), Items.STONE_BUTTON))
+                .toList();
     }
 
     @NotNull
-    private static SortedSet<Integer> find(@NotNull Class<?> menuClass) {
+    private static SortedSet<Integer> findIds(@NotNull Class<?> menuClass) {
         for (Class<?> type = menuClass; type != AbstractContainerMenu.class; type = type.getSuperclass()) {
             try (InputStream input = type.getResourceAsStream("/" + type.getName().replace('.', '/') + ".class")) {
                 if (input == null) {

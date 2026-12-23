@@ -203,7 +203,8 @@ public class PackManager {
         });
 
         try {
-            for (final Path root : mod.roots()) {
+            // Later files replace earlier ones, while the first root should win
+            for (final Path root : List.copyOf(mod.roots()).reversed()) {
                 converter.input(root, false).convert();
             }
         } catch (IOException ex) {

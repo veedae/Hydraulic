@@ -1,17 +1,25 @@
 package org.geysermc.hydraulic.fabric.platform;
 
 import com.google.common.base.Suppliers;
+import com.mojang.brigadier.CommandDispatcher;
 import net.fabricmc.api.EnvType;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.impl.menu.Networking;
+import net.fabricmc.fabric.impl.networking.PayloadTypeRegistryImpl;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.metadata.ModOrigin;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import org.geysermc.hydraulic.entity.EntityRendererRegistryInfo;
 import org.geysermc.hydraulic.entity.ModelLayerRegistryInfo;
@@ -136,6 +144,18 @@ public class HydraulicFabricBootstrap implements HydraulicBootstrap {
     @Override
     public void registerServerTick(Consumer<MinecraftServer> listenerAction) {
         ServerTickEvents.END_SERVER_TICK.register(listenerAction::accept);
+    }
+
+    @Override
+    public void registerCommands(Consumer<CommandDispatcher<CommandSourceStack>> listenerAction) {
+        CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> listenerAction.accept(dispatcher));
+    }
+
+    @Override
+    public @NotNull Map<Identifier, StreamCodec<? super RegistryFriendlyByteBuf, ? extends CustomPacketPayload>> serverboundPayloads() {
+        return ServerPlayNetworking.getGlobalReceivers()
+            .stream()
+            .collect(Collectors.toMap(Function.identity(), id -> PayloadTypeRegistryImpl.SERVERBOUND_PLAY.get(id).codec()));
     }
 
     @Override

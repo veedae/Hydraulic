@@ -1,5 +1,7 @@
 package org.geysermc.hydraulic.menu;
 
+import org.geysermc.hydraulic.compat.MenuCompat;
+
 /**
  * What one slot of the chest shown to a Bedrock player stands for.
  */
@@ -23,9 +25,9 @@ public sealed interface MenuCell {
     /**
      * A button of the modded menu.
      *
-     * @param id the ID the menu knows the button by
+     * @param button the button
      */
-    record Button(int id) implements MenuCell {
+    record Button(MenuCompat.Button button) implements MenuCell {
     }
 
     /**

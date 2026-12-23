@@ -46,10 +46,10 @@ class MenuLayoutTest {
 
     @Test
     void addsExtrasBelowTheSlots() {
-        List<MenuCell> page = MenuLayout.create(List.of(slot(0, 8, 8)), List.of(new MenuCell.Button(4))).pages().getFirst();
+        List<MenuCell> page = MenuLayout.create(List.of(slot(0, 8, 8)), List.of(MenuCell.Display.INFO)).pages().getFirst();
 
         assertEquals(new MenuCell.Slot(0), page.get(0));
-        assertEquals(new MenuCell.Button(4), page.get(9));
+        assertEquals(MenuCell.Display.INFO, page.get(9));
     }
 
     @Test

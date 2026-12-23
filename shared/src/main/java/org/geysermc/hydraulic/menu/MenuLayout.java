@@ -2,6 +2,7 @@ package org.geysermc.hydraulic.menu;
 
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import org.geysermc.hydraulic.compat.MenuCompat;
 import org.geysermc.hydraulic.mixin.minecraft.AbstractContainerMenuAccessor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -44,17 +45,19 @@ public record MenuLayout(@NotNull List<List<MenuCell>> pages) {
      * Creates the layout for a menu, with its buttons and values below its slots.
      *
      * @param menu the menu
+     * @param compat the fixes for the menu
      * @return the layout
      */
     @NotNull
-    public static MenuLayout of(@NotNull AbstractContainerMenu menu) {
+    public static MenuLayout of(@NotNull AbstractContainerMenu menu, @NotNull MenuCompat compat) {
         List<SlotInfo> slots = menu.slots.stream()
                 .filter(slot -> slot.isActive() && slot.x > HIDDEN_PIXELS && slot.y > HIDDEN_PIXELS)
                 .map(slot -> new SlotInfo(slot.index, slot.x, slot.y, slot.container instanceof Inventory ? slot.getContainerSlot() : -1))
                 .toList();
 
         List<MenuCell> extras = new ArrayList<>();
-        MenuButtons.ids(menu).forEach(id -> extras.add(new MenuCell.Button(id)));
+        List<MenuCompat.Button> buttons = compat.buttons().isEmpty() ? MenuButtons.of(menu) : compat.buttons();
+        buttons.forEach(button -> extras.add(new MenuCell.Button(button)));
         if (!((AbstractContainerMenuAccessor) menu).hydraulic$dataSlots().isEmpty()) {
             extras.add(MenuCell.Display.INFO);
         }

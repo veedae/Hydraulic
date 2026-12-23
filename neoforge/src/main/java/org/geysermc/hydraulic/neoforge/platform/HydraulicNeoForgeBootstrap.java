@@ -1,22 +1,32 @@
 package org.geysermc.hydraulic.neoforge.platform;
 
 import com.google.common.base.Suppliers;
+import com.mojang.brigadier.CommandDispatcher;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.ConnectionProtocol;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.payload.AdvancedOpenScreenPayload;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforgespi.language.IModInfo;
 import net.neoforged.neoforgespi.locating.IModFile;
 import org.geysermc.hydraulic.entity.EntityRendererRegistryInfo;
 import org.geysermc.hydraulic.entity.ModelLayerRegistryInfo;
 import org.geysermc.hydraulic.neoforge.entity.RegisterLayerDefinitions;
 import org.geysermc.hydraulic.neoforge.entity.RegisterRenderers;
+import org.geysermc.hydraulic.neoforge.mixin.NetworkRegistryAccessor;
 import org.geysermc.hydraulic.platform.HydraulicBootstrap;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.jetbrains.annotations.NotNull;
@@ -143,6 +153,20 @@ public class HydraulicNeoForgeBootstrap implements HydraulicBootstrap {
     @Override
     public void registerServerTick(Consumer<MinecraftServer> listenerAction) {
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> listenerAction.accept(event.getServer()));
+    }
+
+    @Override
+    public void registerCommands(Consumer<CommandDispatcher<CommandSourceStack>> listenerAction) {
+        NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, event -> listenerAction.accept(event.getDispatcher()));
+    }
+
+    @Override
+    public @NotNull Map<Identifier, StreamCodec<? super RegistryFriendlyByteBuf, ? extends CustomPacketPayload>> serverboundPayloads() {
+        return NetworkRegistryAccessor.hydraulic$serverboundHandlers()
+                .getOrDefault(ConnectionProtocol.PLAY, Map.of())
+                .keySet()
+                .stream()
+                .collect(Collectors.toMap(Function.identity(), id -> NetworkRegistry.getCodec(id, ConnectionProtocol.PLAY, PacketFlow.SERVERBOUND)));
     }
 
     @Override

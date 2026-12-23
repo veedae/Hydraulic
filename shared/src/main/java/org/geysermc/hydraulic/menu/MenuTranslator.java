@@ -22,6 +22,7 @@ import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import org.geysermc.hydraulic.HydraulicImpl;
+import org.geysermc.hydraulic.compat.MenuCompat;
 import org.geysermc.hydraulic.mixin.minecraft.AbstractContainerMenuAccessor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -46,6 +47,7 @@ public final class MenuTranslator {
     private Component title;
 
     private AbstractContainerMenu menu;
+    private MenuCompat compat;
     private MenuLayout layout;
     private int page;
     private int[] values;
@@ -101,7 +103,8 @@ public final class MenuTranslator {
         MenuType<?> type = vanillaType(menu);
         if (type == null) {
             this.menu = menu;
-            this.layout = MenuLayout.of(menu);
+            this.compat = HydraulicImpl.instance().compat().menu(menu.getType());
+            this.layout = MenuLayout.of(menu, this.compat);
             this.page = 0;
             this.values = new int[((AbstractContainerMenuAccessor) menu).hydraulic$dataSlots().size()];
             type = CHESTS.get(this.layout.rows() - 1);
@@ -150,7 +153,7 @@ public final class MenuTranslator {
                     this.sendCell(new MenuCell.Slot(slot.getSlot()), slot.getStateId(), slot.getItem());
             case ClientboundContainerSetDataPacket data when data.getContainerId() == this.menu.containerId -> {
                 this.values[data.getId()] = data.getValue();
-                this.sendCell(MenuCell.Display.INFO, this.menu.getStateId(), MenuItems.info(this.values));
+                this.sendCell(MenuCell.Display.INFO, this.menu.getStateId(), MenuItems.info(this.values, this.compat.info()));
             }
             default -> {
                 return false;
@@ -176,9 +179,9 @@ public final class MenuTranslator {
         return switch (cell) {
             case MenuCell.Slot(int index) -> menuItems.get(index);
             case MenuCell.InventorySlot(int slot) -> this.player.getInventory().getItem(slot);
-            case MenuCell.Button(int id) -> MenuItems.button(id);
+            case MenuCell.Button(MenuCompat.Button button) -> MenuItems.button(button);
             case MenuCell.TurnPage(int page) -> MenuItems.turnPage(page);
-            case MenuCell.Display.INFO -> MenuItems.info(this.values);
+            case MenuCell.Display.INFO -> MenuItems.info(this.values, this.compat.info());
             case MenuCell.Display.FILLER -> MenuItems.filler();
         };
     }
@@ -198,8 +201,8 @@ public final class MenuTranslator {
         MenuCell cell = packet.slotNum() < 0 ? new MenuCell.Slot(packet.slotNum()) : this.cells().get(packet.slotNum());
         switch (cell) {
             case MenuCell.Slot(int index) -> this.clickSlot(packet, index);
-            case MenuCell.Button(int id) -> {
-                this.player.connection.handleContainerButtonClick(new ServerboundContainerButtonClickPacket(packet.containerId(), id));
+            case MenuCell.Button(MenuCompat.Button button) -> {
+                this.player.connection.handleContainerButtonClick(new ServerboundContainerButtonClickPacket(packet.containerId(), button.id()));
                 this.refresh();
             }
             case MenuCell.TurnPage(int page) -> {

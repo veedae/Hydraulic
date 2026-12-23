@@ -1,0 +1,11 @@
+{
+  "menus": {
+    "hydraulic_test_mod:machine": {
+      "buttons": [
+        { "id": 0, "name": "Start", "icon": "minecraft:lime_dye" },
+        { "id": 1, "name": "Reset", "icon": "minecraft:barrier" }
+      ],
+      "info": [ "Progress: {0} of {1}" ]
+    }
+  }
+}

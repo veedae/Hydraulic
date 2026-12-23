@@ -1,9 +1,15 @@
 package org.geysermc.hydraulic;
 
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.geyser.api.event.EventRegistrar;
+import org.geysermc.hydraulic.action.ModActions;
+import org.geysermc.hydraulic.compat.CompatManager;
 import org.geysermc.hydraulic.config.ConfigLoader;
 import org.geysermc.hydraulic.config.HydraulicConfig;
 import org.geysermc.hydraulic.entity.EntityRendererRegistryInfo;
@@ -36,11 +42,13 @@ public class HydraulicImpl implements EventRegistrar {
     private final HydraulicPlatform platform;
     private final HydraulicBootstrap bootstrap;
     private final PackManager packManager;
+    private final ModActions actions;
     private final HydraulicConfig config;
 
     private final Map<String, ModStorage> modStorage = new HashMap<>();
 
     private MinecraftServer server;
+    private CompatManager compat;
 
     private HydraulicImpl(HydraulicPlatform platform, HydraulicBootstrap bootstrap) {
         instance = this;
@@ -48,6 +56,8 @@ public class HydraulicImpl implements EventRegistrar {
         this.platform = platform;
         this.bootstrap = bootstrap;
         this.packManager = new PackManager(this);
+        this.actions = new ModActions(this);
+        bootstrap.registerCommands(this.actions::registerCommand);
         try {
             this.config = ConfigLoader.loadConfig(this.dataFolder(Constants.MOD_ID).resolve("config.yml").toFile());
         } catch (ConfigurateException e) {
@@ -62,8 +72,10 @@ public class HydraulicImpl implements EventRegistrar {
      */
     public void onServerStarting(@NotNull MinecraftServer server) {
         this.server = server;
+        this.compat = new CompatManager(this.bootstrap);
 
         this.packManager.initialize();
+        GeyserApi.api().eventBus().register(this, this.actions);
     }
 
     /**
@@ -89,7 +101,7 @@ public class HydraulicImpl implements EventRegistrar {
      */
     @NotNull
     public Collection<ModInfo> mods() {
-        return this.bootstrap.mods();
+        return this.compat.apply(this.bootstrap.mods());
     }
 
     /**
@@ -100,7 +112,7 @@ public class HydraulicImpl implements EventRegistrar {
      */
     @NotNull
     public Collection<ModInfo> allMods() {
-        return this.bootstrap.allMods();
+        return this.compat.apply(this.bootstrap.allMods());
     }
 
     /**
@@ -112,6 +124,16 @@ public class HydraulicImpl implements EventRegistrar {
     @Nullable
     public ModInfo mod(@NotNull String modName) {
         return this.bootstrap.mod(modName);
+    }
+
+    /**
+     * Gets the fixes for what can't be converted automatically.
+     *
+     * @return the compat manager
+     */
+    @NotNull
+    public CompatManager compat() {
+        return this.compat;
     }
 
     /**
@@ -153,6 +175,16 @@ public class HydraulicImpl implements EventRegistrar {
     @NotNull
     public Collection<Path> modJars() {
         return this.bootstrap.modJars();
+    }
+
+    /**
+     * Gets the payloads mods accept from their Java clients.
+     *
+     * @return the codecs of the payloads, by the payload's ID
+     */
+    @NotNull
+    public Map<Identifier, StreamCodec<? super RegistryFriendlyByteBuf, ? extends CustomPacketPayload>> serverboundPayloads() {
+        return this.bootstrap.serverboundPayloads();
     }
 
     /**

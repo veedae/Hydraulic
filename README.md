@@ -16,6 +16,8 @@ Hydraulic is a server-side mod, which allows for Bedrock players to join modded 
 Any contributions are appreciated. Please feel free to reach out to us on [Discord](https://discord.gg/geysermc) if
 you're interested in helping out with Hydraulic.
 
+Does a mod not work well on Bedrock? You can often fix that without writing code, see [Mod compat](docs/mod-compat.md).
+
 ### Project Setup
 1. Clone the repo to your computer.
 2. Navigate to the Hydraulic root directory and run `git submodule update --init --recursive`. This command downloads all the needed submodules for Hydraulic and is a crucial step in this process.

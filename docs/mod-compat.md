@@ -1,0 +1,61 @@
+# Mod compat
+
+Hydraulic converts most of a mod on its own. A compat folder fixes the parts it can't.
+
+## Where the folder goes
+
+The folder is named after the mod's ID. The first place that has something wins:
+
+| Place | For |
+|---|---|
+| `config/hydraulic/compat/<mod id>/` | Server owners |
+| `hydraulic/<mod id>/` in any mod's jar | Mod authors, for their own mod or an addon |
+| `shared/src/main/resources/hydraulic/<mod id>/` in this repository | Fixes shipped with Hydraulic. Open a PR! |
+
+## What goes in it
+
+```
+hydraulic/examplemod/
+├── compat.json
+└── assets/examplemod/models/block/machine.json
+```
+
+### `assets`
+
+These are normal Java resource pack files, and are used instead of the mod's own. For example, a block that is drawn by
+code has an empty model, so give it a model that looks like it.
+
+### `compat.json`
+
+Everything in it is optional.
+
+```json
+{
+  "menus": {
+    "examplemod:machine": {
+      "buttons": [
+        { "id": 0, "name": "Start", "icon": "minecraft:lime_dye" }
+      ],
+      "info": [ "Progress: {0} of {1}" ]
+    }
+  },
+  "actions": [
+    { "name": "Open backpack", "payload": "examplemod:open_backpack" },
+    { "name": "Next mode", "payload": "examplemod:change_mode", "data": "01" }
+  ]
+}
+```
+
+**`menus`** describes what only the Java screen knows, by menu type:
+- `buttons` replaces the buttons Hydraulic finds. The `id` is what the menu's `clickMenuButton` gets.
+- `info` describes the menu's values. `{0}` is replaced with its first data slot, `{1}` with its second and so on.
+
+**`actions`** replaces the actions Hydraulic finds for the mod's keys. Bedrock players choose from them by emoting while
+sneaking, or with `/hydraulic actions`.
+- `payload` is the payload the Java client sends when the key is pressed.
+- `data` is the content of that payload in hexadecimal, for payloads that have any.
+
+## Testing
+
+`./gradlew :fabric:runServer` starts a server with the test mod, whose compat folder is in `test/src/main/resources/hydraulic`.
+Bedrock players can use `/hydraulictest machine` there to open its menu.

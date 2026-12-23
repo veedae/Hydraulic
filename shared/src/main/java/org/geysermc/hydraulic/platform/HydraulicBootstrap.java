@@ -1,7 +1,12 @@
 package org.geysermc.hydraulic.platform;
 
+import com.mojang.brigadier.CommandDispatcher;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import org.geysermc.hydraulic.entity.EntityRendererRegistryInfo;
 import org.geysermc.hydraulic.entity.ModelLayerRegistryInfo;
@@ -11,6 +16,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -72,6 +78,21 @@ public interface HydraulicBootstrap {
      * @param listenerAction the listener
      */
     void registerServerTick(Consumer<MinecraftServer> listenerAction);
+
+    /**
+     * Registers a listener that adds commands.
+     *
+     * @param listenerAction the listener
+     */
+    void registerCommands(Consumer<CommandDispatcher<CommandSourceStack>> listenerAction);
+
+    /**
+     * Gets the payloads mods accept from their Java clients.
+     *
+     * @return the codecs of the payloads, by the payload's ID
+     */
+    @NotNull
+    Map<Identifier, StreamCodec<? super RegistryFriendlyByteBuf, ? extends CustomPacketPayload>> serverboundPayloads();
 
     /**
      * Gets the title of the menu a payload opens, for menus that need more data than vanilla's own packet has.

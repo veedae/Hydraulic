@@ -29,6 +29,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -186,7 +187,7 @@ public class PackUtil {
     private static UUID hash(Collection<Path> modRoots, Predicate<Path> include) {
         final HashingOutputStream hos = new HashingOutputStream(Hashing.murmur3_128(), OutputStream.nullOutputStream());
         try (Stream<Path> stream = modRoots.parallelStream()) {
-            stream.flatMap(IOUtil.uncheckFunction(Files::walk)).filter(include).sorted().forEachOrdered(p -> {
+            stream.flatMap(IOUtil.uncheckFunction(Files::walk)).filter(include).sorted(Comparator.comparing(Path::toString)).forEachOrdered(p -> {
                 try {
                     hos.write(p.toString().getBytes(StandardCharsets.UTF_8));
                     if (Files.isRegularFile(p)) {
