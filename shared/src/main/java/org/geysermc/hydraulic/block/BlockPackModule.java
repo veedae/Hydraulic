@@ -87,7 +87,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
     private final Map<String, StateDefinition> blockStates = new HashMap<>();
     private final Set<String> emptyModels = new HashSet<>();
-    private final Set<String> bakedModels = new HashSet<>();
+    private final Set<Key> bakedModels = new HashSet<>();
     private final Map<String, String> renderMethods = new HashMap<>();
     private final Set<String> blockTextures = new HashSet<>();
     // Culling rule identifier -> culling rules
@@ -143,8 +143,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         for (Block block : blocks) {
             Identifier blockLocation = registry.getKey(block);
             Map<BlockState, Model> stateModels = new HashMap<>();
-            Map<Key, Key> geometryCullingKeys = new HashMap<>(); // Geometry -> culling key
-            Map<Key, Model> cullingModels = new HashMap<>(); // Culling key -> model
+            Map<Key, Model> geometryModels = new HashMap<>();
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 ModelDefinition definition = getModel(context, blockLocation, state);
                 if (definition == null) {
@@ -171,17 +170,13 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
                 Model stitchedModel = new ModelStitcher(context.modelProvider(), model, new PackLogListener(context.logger())).stitch();
 
-                // Track which uvlocked variants get baked geometry (generated in CustomModelConverter)
+                // Track which uvlocked variants get baked geometry (generated in BlockModelConverter)
                 Variant variant = definition.variant();
                 Model geometryModel = stitchedModel;
-                Key geometryKey = key;
-
-                // Models inheriting the same elements share culling rules
-                Key cullingKey = definition.elementsSource(context.modelProvider());
+                Key geometryKey = definition.elementsSource();
                 if (UvLockBaker.needsBaking(variant) && UvLockBaker.canBake(stitchedModel)) {
-                    geometryKey = UvLockBaker.bakedKey(key, variant.x(), variant.y());
-                    cullingKey = UvLockBaker.bakedKey(cullingKey, variant.x(), variant.y());
-                    bakedModels.add(geometryKey.toString());
+                    geometryKey = UvLockBaker.bakedKey(geometryKey, variant.x(), variant.y());
+                    bakedModels.add(geometryKey);
 
                     Model bakedModel = UvLockBaker.bake(stitchedModel, variant.x(), variant.y());
                     if (bakedModel != null) {
@@ -195,8 +190,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     continue;
                 }
 
-                geometryCullingKeys.put(geometryKey, cullingKey);
-                cullingModels.put(cullingKey, geometryModel);
+                geometryModels.put(geometryKey, geometryModel);
             }
 
             // Bedrock needs every material instance of a block to share one render method, so pick it across all states
@@ -209,13 +203,13 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
             }
 
             boolean leaves = block instanceof LeavesBlock;
-            for (Map.Entry<Key, Key> entry : geometryCullingKeys.entrySet()) {
-                String cullingId = CullingRules.identifier(entry.getValue());
+            for (Map.Entry<Key, Model> entry : geometryModels.entrySet()) {
+                String cullingId = CullingRules.identifier(entry.getKey());
 
                 // Already in the Hydraulic pack
-                boolean vanillaLeaves = leaves && entry.getValue().equals(CullingRules.VANILLA_LEAVES_MODEL);
+                boolean vanillaLeaves = leaves && entry.getKey().equals(CullingRules.VANILLA_LEAVES_MODEL);
                 if (!vanillaLeaves && !cullingRules.containsKey(cullingId)) {
-                    JsonObject rules = CullingRules.create(cullingId, cullingModels.get(entry.getValue()), leaves);
+                    JsonObject rules = CullingRules.create(cullingId, entry.getValue(), leaves);
                     if (rules == null) {
                         continue;
                     }
@@ -371,9 +365,9 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 // Uvlocked variants use geometry with the rotation already baked in, as rotating
                 // with the transformation would also rotate the textures. See UvLockBaker
                 Variant variant = definition.variant();
-                Key bakedKey = UvLockBaker.bakedKey(key, variant.x(), variant.y());
-                boolean baked = !isUnitCube(model.parent()) && bakedModels.contains(bakedKey.toString());
-                Key geometryKey = baked ? bakedKey : key;
+                Key bakedKey = UvLockBaker.bakedKey(definition.elementsSource(), variant.x(), variant.y());
+                boolean baked = !isUnitCube(model.parent()) && UvLockBaker.needsBaking(variant) && bakedModels.contains(bakedKey);
+                Key geometryKey = baked ? bakedKey : definition.elementsSource();
                 // Bedrock rejects transforming the empty geometry (it has no bounds), and rotating it does nothing anyway
                 boolean empty = emptyModels.contains(key.toString());
                 int rotX = baked || empty ? 0 : variant.x();
@@ -412,7 +406,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
                     componentsBuilder.geometry(GeometryComponent.builder()
                             .identifier(geoName)
-                            .culling(geometryCulling.get(geometryKey))
+                            .culling(DOUBLE_SIDED_RENDER_METHODS.contains(renderMethod) ? geometryCulling.get(geometryKey) : null)
                             .boneVisibility(definition.boneVisibility())
                             .build());
                 } else if (Arrays.stream(Direction.values()).allMatch(direction -> state.skipRendering(state, direction))) {
@@ -618,7 +612,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         MultipartModel multipart = definition.multipart();
         if (multipart != null) {
             Variant variant = Variant.builder().model(multipart.model().key()).build();
-            return new ModelDefinition(multipart.model(), List.of(variant), multipart.boneVisibility(state));
+            return new ModelDefinition(multipart.model(), multipart.model().key(), List.of(variant), multipart.boneVisibility(state));
         }
 
         // Check if we have a variant match
@@ -638,7 +632,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
             if (model == null) {
                 context.logger().warn("Missing model {} for block {}", modelKey, blockLocation);
             } else {
-                return new ModelDefinition(model, multiVariant.variants(), null);
+                return new ModelDefinition(model, GeoUtil.elementsSource(model, definition.modelProvider()).key(), multiVariant.variants(), null);
             }
         }
 

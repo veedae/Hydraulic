@@ -4,6 +4,7 @@ import com.google.common.collect.ListMultimap;
 import com.google.common.collect.Multimap;
 import com.google.common.collect.MultimapBuilder;
 import com.mojang.logging.LogUtils;
+import net.kyori.adventure.key.Key;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,9 +16,8 @@ import org.geysermc.hydraulic.HydraulicImpl;
 import org.geysermc.hydraulic.pack.context.PackEventContext;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.pack.context.PackPreProcessContext;
-import org.geysermc.hydraulic.pack.converter.CustomModelConverter;
+import org.geysermc.hydraulic.pack.converter.BlockModelConverter;
 import org.geysermc.hydraulic.pack.converter.MultipartModelConverter;
-import org.geysermc.hydraulic.pack.converter.UvLockModelConverter;
 import org.geysermc.hydraulic.pack.modules.MetadataPackModule;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.geysermc.hydraulic.util.GeoUtil;
@@ -129,15 +129,14 @@ public class PackManager {
         this.packConverters = new ArrayList<>(AssetConverters.converters(hydraulic.isDev()));
         this.packConverters.remove(AssetConverters.MODEL);
         this.packConverters.remove(AssetConverters.MANIFEST);
-        AssetConverter<Model, BedrockModel> modelConverter = (model, context) ->
-                AssetConverters.MODEL.convert(model.toBuilder().key(GeoUtil.flatKey(model.key())).build(), context);
+        AssetConverter<Model, BedrockModel> modelConverter = (model, context) -> {
+            Key key = GeoUtil.flatKey(model.key());
+            BedrockModel bedrockModel = AssetConverters.MODEL.convert(model.toBuilder().key(key).build(), context);
+            // Packs replace each other's files, so every namespace gets its own folder
+            return bedrockModel == null ? null : new BedrockModel(bedrockModel.type(), key.namespace() + "/" + bedrockModel.fileName(), bedrockModel.model());
+        };
         this.packConverters.add(AssetConverters.create(
-                new CustomModelConverter(this.modelProvider),
-                modelConverter,
-                AssetConverters.MODEL
-        ));
-        this.packConverters.add(AssetConverters.create(
-                new UvLockModelConverter(this.modelProvider),
+                new BlockModelConverter(this.modelProvider),
                 modelConverter,
                 AssetConverters.MODEL
         ));

@@ -1,7 +1,9 @@
 package org.geysermc.hydraulic.pack.converter;
 
 import net.kyori.adventure.key.Key;
+import org.geysermc.hydraulic.block.DefaultUvs;
 import org.geysermc.hydraulic.block.UvLockBaker;
+import org.geysermc.hydraulic.util.GeoUtil;
 import org.geysermc.pack.converter.pipeline.AssetExtractor;
 import org.geysermc.pack.converter.pipeline.ExtractionContext;
 import org.geysermc.pack.converter.type.model.ModelStitcher;
@@ -9,19 +11,21 @@ import team.unnamed.creative.ResourcePack;
 import team.unnamed.creative.blockstate.Variant;
 import team.unnamed.creative.model.Model;
 
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 /**
- * Extracts a baked model for every uvlocked, rotated blockstate variant, see {@link UvLockBaker}.
+ * Extracts the models that blocks get their elements from, with a baked model for every uvlocked rotation.
+ *
+ * @see GeoUtil#elementsSource
+ * @see UvLockBaker
  */
-public class UvLockModelConverter implements AssetExtractor<Model> {
+public class BlockModelConverter implements AssetExtractor<Model> {
     private final ModelStitcher.Provider modelProvider;
 
-    public UvLockModelConverter(ModelStitcher.Provider modelProvider) {
+    public BlockModelConverter(ModelStitcher.Provider modelProvider) {
         this.modelProvider = modelProvider;
     }
 
@@ -30,24 +34,25 @@ public class UvLockModelConverter implements AssetExtractor<Model> {
         List<Variant> variants = pack.blockStates().stream()
                 .flatMap(state -> state.variants().values().stream())
                 .flatMap(multiVariant -> multiVariant.variants().stream())
-                .filter(UvLockBaker::needsBaking)
                 .toList();
 
-        List<Model> models = new ArrayList<>();
-        Set<Key> baked = new HashSet<>();
+        Map<Key, Model> models = new HashMap<>();
         for (Variant variant : variants) {
             Model model = this.modelProvider.model(variant.model());
-            if (model == null || !baked.add(UvLockBaker.bakedKey(variant.model(), variant.x(), variant.y()))) {
+            if (model == null) {
                 continue;
             }
 
-            Model stitched = new ModelStitcher(this.modelProvider, model, context.logListener()).stitch();
-            Model bakedModel = stitched == null ? null : UvLockBaker.bake(stitched, variant.x(), variant.y());
-            if (bakedModel != null) {
-                models.add(bakedModel);
+            Model source = GeoUtil.elementsSource(model, this.modelProvider);
+            models.computeIfAbsent(source.key(), key -> DefaultUvs.fill(source)); // Fill in UVs that are missing and Java would default
+            if (UvLockBaker.needsBaking(variant)) {
+                models.computeIfAbsent(
+                        UvLockBaker.bakedKey(source.key(), variant.x(), variant.y()),
+                        key -> UvLockBaker.bake(source, variant.x(), variant.y())
+                );
             }
         }
 
-        return models;
+        return models.values();
     }
 }

@@ -15,7 +15,9 @@ import org.geysermc.pack.bedrock.resource.models.entity.modelentity.geometry.bon
 import org.geysermc.pack.bedrock.resource.models.entity.modelentity.geometry.bones.cubes.uv.South;
 import org.geysermc.pack.bedrock.resource.models.entity.modelentity.geometry.bones.cubes.uv.Up;
 import org.geysermc.pack.bedrock.resource.models.entity.modelentity.geometry.bones.cubes.uv.West;
+import org.geysermc.pack.converter.type.model.ModelStitcher;
 import org.jetbrains.annotations.NotNull;
+import team.unnamed.creative.model.Model;
 
 import java.util.List;
 import java.util.function.Function;
@@ -23,6 +25,9 @@ import java.util.function.Function;
 public class GeoUtil {
     private static final String FORMAT_VERSION = "1.16.0";
     private static final int SCALE = 16;
+
+    // Keeps the names of vanilla's models apart from Bedrock's own geometry
+    private static final String VANILLA_NAMESPACE = "java";
 
     private static final String EMPTY_KEY = "empty";
 
@@ -37,6 +42,29 @@ public class GeoUtil {
     public static final String CUBE_BONE = "cube";
 
     /**
+     * Get the closest model in the parent chain that defines elements
+     * Models with the same elements only differ in textures, so they share their geometry
+     *
+     * @param model the model
+     * @param provider the model provider
+     * @return the model with the elements
+     */
+    @NotNull
+    public static Model elementsSource(@NotNull Model model, @NotNull ModelStitcher.Provider provider) {
+        Model current = model;
+        while (current.elements().isEmpty() && current.parent() != null) {
+            Model parent = provider.model(current.parent());
+            if (parent == null) {
+                break;
+            }
+
+            current = parent;
+        }
+
+        return current;
+    }
+
+    /**
      * Get the key to convert a block model with, which has the folders in its name
      * Bedrock geometries aren't in folders, so models with the same name would replace each other
      *
@@ -47,7 +75,8 @@ public class GeoUtil {
     public static Key flatKey(@NotNull Key model) {
         String value = model.value();
         int name = value.indexOf('/') + 1;
-        return Key.key(model.namespace(), value.substring(0, name) + value.substring(name).replace('/', '_'));
+        String namespace = model.namespace().equals(Key.MINECRAFT_NAMESPACE) ? VANILLA_NAMESPACE : model.namespace();
+        return Key.key(namespace, value.substring(0, name) + value.substring(name).replace('/', '_'));
     }
 
     /**
@@ -58,8 +87,8 @@ public class GeoUtil {
      */
     @NotNull
     public static String blockGeometry(@NotNull Key model) {
-        String name = flatKey(model).value();
-        return "geometry." + (model.namespace().equals(Key.MINECRAFT_NAMESPACE) ? "" : model.namespace() + ".") + name.substring(name.indexOf('/') + 1);
+        Key key = flatKey(model);
+        return "geometry." + key.namespace() + "." + key.value().substring(key.value().indexOf('/') + 1);
     }
 
     /**

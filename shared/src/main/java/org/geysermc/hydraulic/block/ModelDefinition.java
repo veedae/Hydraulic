@@ -1,7 +1,7 @@
 package org.geysermc.hydraulic.block;
 
 import net.kyori.adventure.key.Key;
-import org.geysermc.pack.converter.type.model.ModelStitcher;
+import org.geysermc.hydraulic.util.GeoUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.blockstate.Variant;
@@ -10,8 +10,17 @@ import team.unnamed.creative.model.Model;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * How a block state looks.
+ *
+ * @param model the model
+ * @param elementsSource the model that defines the elements, see {@link GeoUtil#elementsSource}
+ * @param variants the variants a position can pick from
+ * @param boneVisibility the visible parts of a multipart model, or {@code null} for other models
+ */
 public record ModelDefinition(
         @NotNull Model model,
+        @NotNull Key elementsSource,
         @NotNull List<Variant> variants,
         @Nullable Map<String, String> boneVisibility
 ) {
@@ -24,25 +33,5 @@ public record ModelDefinition(
     @NotNull
     public Variant variant() {
         return this.variants.getFirst();
-    }
-
-    /**
-     * Gets the closest model in the parent chain that defines elements.
-     *
-     * @param provider the model provider
-     * @return the model key
-     */
-    public Key elementsSource(@NotNull ModelStitcher.Provider provider) {
-        Model current = model();
-        while (current.elements().isEmpty() && current.parent() != null) {
-            Model parent = provider.model(current.parent());
-            if (parent == null) {
-                break;
-            }
-
-            current = parent;
-        }
-
-        return current.key();
     }
 }
