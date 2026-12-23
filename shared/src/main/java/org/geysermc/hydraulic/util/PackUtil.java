@@ -5,12 +5,14 @@ import com.google.common.hash.Hashing;
 import com.google.common.hash.HashingOutputStream;
 import com.mojang.logging.LogUtils;
 import net.kyori.adventure.key.Key;
+import org.apache.commons.lang3.StringUtils;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.hydraulic.HydraulicImpl;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.geysermc.pack.converter.PackConverter;
 import org.geysermc.pack.converter.type.model.ModelStitcher;
+import org.geysermc.pack.converter.type.texture.TextureConverter;
 import org.geysermc.pack.converter.util.JsonMappings;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -81,11 +83,11 @@ public class PackUtil {
      */
     @NotNull
     public static String blockTextureId(@NotNull Key texture) {
-        return texture.namespace() + ":" + blockTexturePath(texture);
+        return texture.namespace() + ":" + texture.value().replace("block/", "").replace("item/", "").replace(".png", "");
     }
 
     /**
-     * Gets where a Java block texture from the given mod is written to in the Bedrock pack.
+     * Gets where a Java texture from the given mod is written to in the Bedrock pack.
      *
      * @param modId the mod id
      * @param texture the Java texture
@@ -93,11 +95,10 @@ public class PackUtil {
      */
     @NotNull
     public static String blockTextureLocation(@NotNull String modId, @NotNull Key texture) {
-        return String.format(Constants.BEDROCK_TEXTURE_LOCATION, "blocks/" + modId + "/" + blockTexturePath(texture)).replace(".png", "");
-    }
-
-    private static String blockTexturePath(@NotNull Key texture) {
-        return texture.value().replace("block/", "").replace(".png", "");
+        String path = texture.value().replace(".png", "");
+        String folder = StringUtils.substringBefore(path, "/");
+        String bedrockFolder = TextureConverter.DIRECTORY_LOCATIONS.getOrDefault(folder, folder);
+        return "textures/" + bedrockFolder + "/" + modId + path.substring(folder.length());
     }
 
     /**

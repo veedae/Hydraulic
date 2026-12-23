@@ -68,6 +68,7 @@ import team.unnamed.creative.texture.Texture;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -86,6 +87,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     private final Set<String> emptyModels = new HashSet<>();
     private final Set<String> bakedModels = new HashSet<>();
     private final Map<String, String> renderMethods = new HashMap<>();
+    private final Set<String> blockTextures = new HashSet<>();
     // Culling rule identifier -> culling rules
     private final Map<String, CullingRule> cullingRules = new HashMap<>();
     // Geometry -> culling rule identifier
@@ -105,17 +107,14 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         // Non-animated block textures this mod adds to the terrain atlas, which texture variations can point at
         Set<String> atlasTextures = new HashSet<>();
         for (Texture texture : context.assets(ResourcePack::textures)) {
-            if (!texture.key().value().startsWith("block/")) {
-                continue;
-            }
-
-            if (!texture.hasMetadata() || texture.meta().meta(AnimationMeta.class) == null) {
-                atlasTextures.add(texture.key().toString().replace(".png", ""));
+            String name = texture.key().toString().replace(".png", "");
+            if (isInBlockFolder(texture) && (!texture.hasMetadata() || texture.meta().meta(AnimationMeta.class) == null)) {
+                atlasTextures.add(name);
             }
 
             ImageUtil.Transparency transparency = ImageUtil.transparency(texture.data());
             if (transparency != ImageUtil.Transparency.OPAQUE) {
-                textureTransparency.put(texture.key().toString().replace(".png", ""), transparency);
+                textureTransparency.put(name, transparency);
             }
         }
 
@@ -160,6 +159,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     storage.materials().addMaterial(key.toString(), createMaterial(stitchedModel));
                 }
 
+                this.blockTextures.addAll(storage.materials().material(key.toString()).textures().values());
                 this.textureVariations.collect(context, state, definition, storage.materials(), atlasTextures);
 
                 // Skip unit cube models
@@ -275,21 +275,21 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
             bedrockPack.sounds(blockSounds);
         }
 
-        for (Texture texture : assets.textures()) {
-            Key key = texture.key();
-            String value = key.value();
+        // Blocks can use textures from any folder. Those in the block folder go last, so they win if the name is the same
+        List<Texture> textures = assets.textures().stream()
+                .filter(texture -> isInBlockFolder(texture) || this.blockTextures.contains(texture.key().toString().replace(".png", "")))
+                .sorted(Comparator.comparing(BlockPackModule::isInBlockFolder))
+                .toList();
+        for (Texture texture : textures) {
+            String outputLoc = PackUtil.blockTextureLocation(context.mod().id(), texture.key());
+            String id = PackUtil.blockTextureId(texture.key());
+            bedrockPack.addBlockTexture(id, outputLoc);
 
-            if (value.startsWith("block/")) {
-                String outputLoc = PackUtil.blockTextureLocation(context.mod().id(), key);
-                String id = PackUtil.blockTextureId(key);
-                bedrockPack.addBlockTexture(id, outputLoc);
-
-                // If the texture is animated, add it to the flipbook textures
-                if (texture.hasMetadata()) {
-                    AnimationMeta animationMeta = texture.meta().meta(AnimationMeta.class);
-                    if (animationMeta != null) {
-                        bedrockPack.addFlipbookTexture(id, outputLoc, animationMeta.frameTime());
-                    }
+            // If the texture is animated, add it to the flipbook textures
+            if (texture.hasMetadata()) {
+                AnimationMeta animationMeta = texture.meta().meta(AnimationMeta.class);
+                if (animationMeta != null) {
+                    bedrockPack.addFlipbookTexture(id, outputLoc, animationMeta.frameTime());
                 }
             }
         }
@@ -304,6 +304,10 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
         // Blocks with weighted variants that only differ in textures pick one per position
         this.textureVariations.addTo(context.mod().id(), bedrockPack);
+    }
+
+    private static boolean isInBlockFolder(@NotNull Texture texture) {
+        return texture.key().value().startsWith("block/");
     }
 
     @Override
