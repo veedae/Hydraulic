@@ -17,6 +17,7 @@
     "creative.ModelSerializerMixin",
     "creative.PackMetaCodecMixin",
     "geyser.ClientboundAddEntityPacketMixin",
+    "geyser.CustomBlockRegistryPopulatorMixin",
     "geyser.ItemTranslatorMixin",
     "geyser.JavaAddEntityTranslatorMixin",
     "geyser.MinecraftTranslationRegistryMixin",
