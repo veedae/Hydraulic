@@ -16,6 +16,8 @@ public class LanguageGeneration extends FabricLanguageProvider {
 
     @Override
     public void generateTranslations(HolderLookup.Provider provider, TranslationBuilder translationBuilder) {
+        translationBuilder.add("container.hydraulic_test_mod.machine", "Machine");
+
         translationBuilder.add(ModItems.BARREL_SWORD, "Barrel Sword");
         translationBuilder.add(ModItems.BARREL_PICKAXE, "Barrel Pickaxe");
         translationBuilder.add(ModItems.BARREL_AXE, "Barrel Axe");

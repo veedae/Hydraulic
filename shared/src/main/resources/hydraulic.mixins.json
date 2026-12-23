@@ -18,6 +18,7 @@
     "geyser.ClientboundAddEntityPacketMixin",
     "geyser.ItemTranslatorMixin",
     "geyser.JavaAddEntityTranslatorMixin",
+    "geyser.MinecraftTranslationRegistryMixin",
     "geyser.MinecraftTypesMixin"
   ],
   "injectors": {
