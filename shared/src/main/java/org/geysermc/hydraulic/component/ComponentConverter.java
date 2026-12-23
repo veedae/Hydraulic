@@ -93,12 +93,13 @@ public class ComponentConverter {
             );
         });
         addComponentConversion(DataComponents.TOOL, (component, map, definition, options) -> {
+            // Geyser has no tools that can't break blocks, so those get the slowest speed instead
             JavaTool.Builder toolProperties = JavaTool.builder()
                     .canDestroyBlocksInCreative(component.canDestroyBlocksInCreative())
-                    .defaultMiningSpeed(component.defaultMiningSpeed());
+                    .defaultMiningSpeed(Math.max(component.defaultMiningSpeed(), Float.MIN_NORMAL));
 
             for (Tool.Rule toolRule : component.rules()) {
-                if (toolRule.speed().isEmpty()) continue;
+                if (toolRule.speed().isEmpty() || toolRule.speed().get() <= 0) continue;
 
                 toolProperties.rule(
                         JavaTool.Rule.of(toHolders(toolRule.blocks()), toolRule.speed().get())
