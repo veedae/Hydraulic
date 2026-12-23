@@ -1,6 +1,8 @@
 package org.geysermc.hydraulic.neoforge.platform;
 
 import com.google.common.base.Suppliers;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLLoader;
@@ -8,6 +10,7 @@ import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.payload.AdvancedOpenScreenPayload;
 import net.neoforged.neoforgespi.language.IModInfo;
 import net.neoforged.neoforgespi.locating.IModFile;
 import org.geysermc.hydraulic.entity.EntityRendererRegistryInfo;
@@ -140,6 +143,11 @@ public class HydraulicNeoForgeBootstrap implements HydraulicBootstrap {
     @Override
     public void registerServerTick(Consumer<MinecraftServer> listenerAction) {
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> listenerAction.accept(event.getServer()));
+    }
+
+    @Override
+    public @Nullable Component menuTitle(@NotNull CustomPacketPayload payload) {
+        return payload instanceof AdvancedOpenScreenPayload open ? open.name() : null;
     }
 
     @Override

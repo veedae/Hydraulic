@@ -1,5 +1,7 @@
 package org.geysermc.hydraulic;
 
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.MinecraftServer;
 import org.geysermc.geyser.api.event.EventRegistrar;
 import org.geysermc.hydraulic.config.ConfigLoader;
@@ -151,6 +153,17 @@ public class HydraulicImpl implements EventRegistrar {
     @NotNull
     public Collection<Path> modJars() {
         return this.bootstrap.modJars();
+    }
+
+    /**
+     * Gets the title of the menu a payload opens, for menus that need more data than vanilla's own packet has.
+     *
+     * @param payload the payload the server is sending
+     * @return the title, or {@code null} if the payload doesn't open a menu
+     */
+    @Nullable
+    public Component menuTitle(@NotNull CustomPacketPayload payload) {
+        return this.bootstrap.menuTitle(payload);
     }
 
     /**

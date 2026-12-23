@@ -1,0 +1,244 @@
+package org.geysermc.hydraulic.menu;
+
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.AbstractFurnaceMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.ItemStack;
+import org.geysermc.hydraulic.HydraulicImpl;
+import org.geysermc.hydraulic.mixin.minecraft.AbstractContainerMenuAccessor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+
+/**
+ * Shows the modded menus a Bedrock player opens as chests, since their game has no screens for them.
+ * <p>
+ * The server keeps running the real menu. Only the packets are changed: what it sends is moved to where
+ * {@link MenuLayout} puts each slot, and the player's clicks are moved back.
+ */
+public final class MenuTranslator {
+    private static final List<MenuType<ChestMenu>> CHESTS = List.of(
+            MenuType.GENERIC_9x1, MenuType.GENERIC_9x2, MenuType.GENERIC_9x3,
+            MenuType.GENERIC_9x4, MenuType.GENERIC_9x5, MenuType.GENERIC_9x6
+    );
+
+    private final ServerPlayer player;
+
+    // The title of the menu being opened, until the server gets to the menu itself
+    private Component title;
+
+    private AbstractContainerMenu menu;
+    private MenuLayout layout;
+    private int page;
+    private int[] values;
+
+    // The translated packet being passed on, which shouldn't be translated again
+    private Packet<?> forwarded;
+
+    public MenuTranslator(@NotNull ServerPlayer player) {
+        this.player = player;
+    }
+
+    /**
+     * Gets the title of the modded menu a packet opens.
+     *
+     * @param packet the packet
+     * @return the title, or {@code null} if the packet doesn't open a modded menu
+     */
+    @Nullable
+    public static Component moddedTitle(@NotNull Packet<?> packet) {
+        if (packet instanceof ClientboundOpenScreenPacket open && isModded(open.getType())) {
+            return open.getTitle();
+        }
+        if (packet instanceof ClientboundCustomPayloadPacket custom) {
+            return HydraulicImpl.instance().menuTitle(custom.payload());
+        }
+        return null;
+    }
+
+    private static boolean isModded(@NotNull MenuType<?> type) {
+        Identifier id = BuiltInRegistries.MENU.getKey(type);
+        return id != null && !id.getNamespace().equals(Identifier.DEFAULT_NAMESPACE);
+    }
+
+    /**
+     * Remembers the title of the menu the server is about to open.
+     *
+     * @param title the title
+     */
+    public void opening(@NotNull Component title) {
+        this.title = title;
+    }
+
+    /**
+     * Opens a menu for the player, if it is one their game has no screen for.
+     *
+     * @param menu the menu the server opened
+     */
+    public void opened(@NotNull AbstractContainerMenu menu) {
+        if (this.title == null) {
+            return;
+        }
+
+        MenuType<?> type = vanillaType(menu);
+        if (type == null) {
+            this.menu = menu;
+            this.layout = MenuLayout.of(menu);
+            this.page = 0;
+            this.values = new int[((AbstractContainerMenuAccessor) menu).hydraulic$dataSlots().size()];
+            type = CHESTS.get(this.layout.rows() - 1);
+        }
+
+        this.player.connection.send(new ClientboundOpenScreenPacket(menu.containerId, type, this.title));
+        this.title = null;
+    }
+
+    /**
+     * Gets the vanilla menu a modded one has the same slots as, which has a better screen than a chest.
+     */
+    @Nullable
+    private static MenuType<?> vanillaType(@NotNull AbstractContainerMenu menu) {
+        return switch (menu) {
+            case AbstractFurnaceMenu furnace when furnace.slots.size() == AbstractFurnaceMenu.SLOT_COUNT + 36 -> MenuType.FURNACE;
+            case CraftingMenu ignored -> MenuType.CRAFTING;
+            default -> null;
+        };
+    }
+
+    /**
+     * Forgets the open menu.
+     */
+    public void closed() {
+        this.menu = null;
+    }
+
+    /**
+     * Sends a packet about the open menu in the form the player's chest needs.
+     *
+     * @param packet the packet the server is sending
+     * @return whether the packet was handled, so the original shouldn't be sent
+     */
+    public boolean send(@NotNull Packet<?> packet) {
+        if (this.menu == null || packet == this.forwarded) {
+            return false;
+        }
+
+        switch (packet) {
+            case ClientboundContainerSetContentPacket content when content.containerId() == this.menu.containerId -> {
+                List<ItemStack> items = this.cells().stream().map(cell -> this.item(cell, content.items())).toList();
+                this.forward(new ClientboundContainerSetContentPacket(content.containerId(), content.stateId(), items, content.carriedItem()));
+            }
+            case ClientboundContainerSetSlotPacket slot when slot.getContainerId() == this.menu.containerId ->
+                    this.sendCell(new MenuCell.Slot(slot.getSlot()), slot.getStateId(), slot.getItem());
+            case ClientboundContainerSetDataPacket data when data.getContainerId() == this.menu.containerId -> {
+                this.values[data.getId()] = data.getValue();
+                this.sendCell(MenuCell.Display.INFO, this.menu.getStateId(), MenuItems.info(this.values));
+            }
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void sendCell(@NotNull MenuCell cell, int stateId, @NotNull ItemStack item) {
+        int index = this.cells().indexOf(cell);
+        if (index != -1) {
+            this.forward(new ClientboundContainerSetSlotPacket(this.menu.containerId, stateId, index, item));
+        }
+    }
+
+    private void forward(@NotNull Packet<?> packet) {
+        this.forwarded = packet;
+        this.player.connection.send(packet);
+    }
+
+    @NotNull
+    private ItemStack item(@NotNull MenuCell cell, @NotNull List<ItemStack> menuItems) {
+        return switch (cell) {
+            case MenuCell.Slot(int index) -> menuItems.get(index);
+            case MenuCell.InventorySlot(int slot) -> this.player.getInventory().getItem(slot);
+            case MenuCell.Button(int id) -> MenuItems.button(id);
+            case MenuCell.TurnPage(int page) -> MenuItems.turnPage(page);
+            case MenuCell.Display.INFO -> MenuItems.info(this.values);
+            case MenuCell.Display.FILLER -> MenuItems.filler();
+        };
+    }
+
+    /**
+     * Handles a click in the player's chest.
+     *
+     * @param packet the click
+     * @return whether the click was handled, so the server shouldn't handle the original
+     */
+    public boolean click(@NotNull ServerboundContainerClickPacket packet) {
+        if (this.menu == null || packet == this.forwarded || packet.containerId() != this.menu.containerId) {
+            return false;
+        }
+
+        // Clicks outside the chest have a negative slot and mean the same in every menu
+        MenuCell cell = packet.slotNum() < 0 ? new MenuCell.Slot(packet.slotNum()) : this.cells().get(packet.slotNum());
+        switch (cell) {
+            case MenuCell.Slot(int index) -> this.clickSlot(packet, index);
+            case MenuCell.Button(int id) -> {
+                this.player.connection.handleContainerButtonClick(new ServerboundContainerButtonClickPacket(packet.containerId(), id));
+                this.refresh();
+            }
+            case MenuCell.TurnPage(int page) -> {
+                this.page = page;
+                this.refresh();
+            }
+            case MenuCell.InventorySlot ignored -> this.refresh();
+            case MenuCell.Display ignored -> this.refresh();
+        }
+        return true;
+    }
+
+    private void clickSlot(@NotNull ServerboundContainerClickPacket packet, int index) {
+        Int2ObjectMap<HashedStack> changedSlots = new Int2ObjectOpenHashMap<>();
+        packet.changedSlots().forEach((changed, item) -> {
+            if (this.cells().get(changed) instanceof MenuCell.Slot(int changedIndex)) {
+                changedSlots.put(changedIndex, item);
+            }
+        });
+
+        ServerboundContainerClickPacket translated = new ServerboundContainerClickPacket(
+                packet.containerId(), packet.stateId(), (short) index, packet.buttonNum(),
+                packet.containerInput(), changedSlots, packet.carriedItem()
+        );
+        this.forwarded = translated;
+        this.player.connection.handleContainerClick(translated);
+    }
+
+    /**
+     * Sends everything again, undoing what the player's game thought a click did.
+     */
+    private void refresh() {
+        if (this.menu != null) {
+            this.menu.sendAllDataToRemote();
+        }
+    }
+
+    @NotNull
+    private List<MenuCell> cells() {
+        return this.layout.pages().get(this.page);
+    }
+}

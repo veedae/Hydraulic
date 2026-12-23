@@ -4,11 +4,14 @@ import com.google.common.base.Suppliers;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.impl.menu.Networking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.metadata.ModOrigin;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.MinecraftServer;
 import org.geysermc.hydraulic.entity.EntityRendererRegistryInfo;
 import org.geysermc.hydraulic.entity.ModelLayerRegistryInfo;
@@ -133,6 +136,11 @@ public class HydraulicFabricBootstrap implements HydraulicBootstrap {
     @Override
     public void registerServerTick(Consumer<MinecraftServer> listenerAction) {
         ServerTickEvents.END_SERVER_TICK.register(listenerAction::accept);
+    }
+
+    @Override
+    public @Nullable Component menuTitle(@NotNull CustomPacketPayload payload) {
+        return payload instanceof Networking.OpenScreenPayload<?> open ? open.title() : null;
     }
 
     @Override

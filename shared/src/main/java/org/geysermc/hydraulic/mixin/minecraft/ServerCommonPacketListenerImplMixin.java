@@ -1,6 +1,8 @@
 package org.geysermc.hydraulic.mixin.minecraft;
 
+import io.netty.channel.ChannelFutureListener;
 import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
@@ -14,11 +16,15 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
 import org.geysermc.geyser.api.GeyserApi;
+import org.geysermc.hydraulic.menu.MenuTranslator;
+import org.geysermc.hydraulic.menu.MenuTranslatorHolder;
 import org.geysermc.mcprotocollib.protocol.data.game.entity.metadata.MetadataTypes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +34,25 @@ import java.util.List;
  */
 @Mixin(ServerCommonPacketListenerImpl.class)
 public abstract class ServerCommonPacketListenerImplMixin {
+    @Inject(
+            method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private void hydraulic$sendMenu(Packet<?> packet, ChannelFutureListener listener, CallbackInfo ci) {
+        if (!((Object) this instanceof ServerGamePacketListenerImpl game)) {
+            return;
+        }
+
+        MenuTranslator menus = ((MenuTranslatorHolder) game.player).hydraulic$menuTranslator();
+        Component title = MenuTranslator.moddedTitle(packet);
+        if (title != null && this.hydraulic$isBedrock()) {
+            menus.opening(title);
+            ci.cancel();
+        } else if (menus.send(packet)) {
+            ci.cancel();
+        }
+    }
 
     @ModifyVariable(
             method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V",

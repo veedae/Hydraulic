@@ -1,5 +1,7 @@
 package org.geysermc.hydraulic.platform;
 
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.MinecraftServer;
 import org.geysermc.hydraulic.entity.EntityRendererRegistryInfo;
 import org.geysermc.hydraulic.entity.ModelLayerRegistryInfo;
@@ -70,6 +72,15 @@ public interface HydraulicBootstrap {
      * @param listenerAction the listener
      */
     void registerServerTick(Consumer<MinecraftServer> listenerAction);
+
+    /**
+     * Gets the title of the menu a payload opens, for menus that need more data than vanilla's own packet has.
+     *
+     * @param payload the payload the server is sending
+     * @return the title, or {@code null} if the payload doesn't open a menu
+     */
+    @Nullable
+    Component menuTitle(@NotNull CustomPacketPayload payload);
 
     /**
      * Gets the {@link ModelLayerRegistryInfo} for capturing model layer registrations on
