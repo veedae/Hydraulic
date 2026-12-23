@@ -3,8 +3,10 @@ package org.geysermc.hydraulic.menu;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.locale.Language;
 import net.minecraft.network.HashedStack;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
@@ -90,7 +92,14 @@ public final class MenuTranslator {
      * @param title the title
      */
     public void opening(@NotNull Component title) {
-        this.title = title;
+        // Mods don't translate a title that their screen never shows
+        this.title = isTranslated(title) ? title : Component.empty();
+    }
+
+    private static boolean isTranslated(@NotNull Component title) {
+        return !(title.getContents() instanceof TranslatableContents text)
+                || text.getFallback() != null
+                || Language.getInstance().has(text.getKey());
     }
 
     /**
