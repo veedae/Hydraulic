@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=south": { "model": "lootr:block/trapped_chest" },
+    "facing=west": { "model": "lootr:block/trapped_chest", "y": 90 },
+    "facing=north": { "model": "lootr:block/trapped_chest", "y": 180 },
+    "facing=east": { "model": "lootr:block/trapped_chest", "y": 270 }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=south": { "model": "lootr:block/inventory" },
+    "facing=west": { "model": "lootr:block/inventory", "y": 90 },
+    "facing=north": { "model": "lootr:block/inventory", "y": 180 },
+    "facing=east": { "model": "lootr:block/inventory", "y": 270 }
+  }
+}

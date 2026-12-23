@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=south": { "model": "lootr:block/weathered_copper_chest" },
+    "facing=west": { "model": "lootr:block/weathered_copper_chest", "y": 90 },
+    "facing=north": { "model": "lootr:block/weathered_copper_chest", "y": 180 },
+    "facing=east": { "model": "lootr:block/weathered_copper_chest", "y": 270 }
+  }
+}

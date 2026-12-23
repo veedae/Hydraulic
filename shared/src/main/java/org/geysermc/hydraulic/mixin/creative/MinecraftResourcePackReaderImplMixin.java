@@ -5,6 +5,7 @@ import com.google.gson.stream.JsonReader;
 import net.kyori.adventure.key.Key;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.packs.PackType;
+import org.geysermc.hydraulic.HydraulicImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;
@@ -75,7 +76,7 @@ public abstract class MinecraftResourcePackReaderImplMixin {
     }
 
     /**
-     * Redirect the deserializeFromJson to ignore any null JsonElements
+     * Redirect the deserializeFromJson to ignore any null JsonElements, and to rewrite the formats mods add
      * Also catch any exceptions that may occur and log them
      */
     @Redirect(
@@ -91,7 +92,7 @@ public abstract class MinecraftResourcePackReaderImplMixin {
         }
 
         try {
-            return instance.deserializeFromJson(jsonElement, key, currentFormat());
+            return instance.deserializeFromJson(HydraulicImpl.instance().compat().models().rewrite(jsonElement), key, currentFormat());
         } catch (Exception e) {
             LOGGER.error("Failed to deserialize JSON (" + key + "): " + e.getMessage());
         }

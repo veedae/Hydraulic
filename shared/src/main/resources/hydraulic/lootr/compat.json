@@ -1,0 +1,12 @@
+{
+  "models": {
+    "lootr:custom": {
+      "model": "$unopened",
+      "x": "$state.x",
+      "y": "$state.y"
+    },
+    "lootr:brushable": {
+      "model": "$stage_0"
+    }
+  }
+}

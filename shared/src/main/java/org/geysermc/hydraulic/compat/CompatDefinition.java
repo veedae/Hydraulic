@@ -1,8 +1,10 @@
 package org.geysermc.hydraulic.compat;
 
+import com.google.gson.JsonElement;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ExtraCodecs;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -13,12 +15,15 @@ import java.util.Map;
  *
  * @param menus the fixes for the mod's menus, by menu type
  * @param actions what the mod's keys do, instead of the actions Hydraulic finds
+ * @param models how to write the mod's own model formats in vanilla's, see {@link ModelFormats}
  */
-public record CompatDefinition(@NotNull Map<Identifier, MenuCompat> menus, @NotNull List<ActionCompat> actions) {
-    public static final CompatDefinition EMPTY = new CompatDefinition(Map.of(), List.of());
+public record CompatDefinition(@NotNull Map<Identifier, MenuCompat> menus, @NotNull List<ActionCompat> actions,
+                               @NotNull Map<Identifier, JsonElement> models) {
+    public static final CompatDefinition EMPTY = new CompatDefinition(Map.of(), List.of(), Map.of());
 
     public static final Codec<CompatDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.unboundedMap(Identifier.CODEC, MenuCompat.CODEC).optionalFieldOf("menus", Map.of()).forGetter(CompatDefinition::menus),
-            ActionCompat.CODEC.listOf().optionalFieldOf("actions", List.of()).forGetter(CompatDefinition::actions)
+            ActionCompat.CODEC.listOf().optionalFieldOf("actions", List.of()).forGetter(CompatDefinition::actions),
+            Codec.unboundedMap(Identifier.CODEC, ExtraCodecs.JSON).optionalFieldOf("models", Map.of()).forGetter(CompatDefinition::models)
     ).apply(instance, CompatDefinition::new));
 }

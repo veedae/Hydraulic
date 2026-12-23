@@ -1,0 +1,11 @@
+{
+  "models": {
+    "travelersbackpack:backpack": {
+      "parent": "travelersbackpack:block/backpack_base",
+      "textures": {
+        "0": "$backpackTexture",
+        "particle": "$particle"
+      }
+    }
+  }
+}

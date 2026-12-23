@@ -26,6 +26,16 @@ hydraulic/examplemod/
 These are normal Java resource pack files, and are used instead of the mod's own. For example, a block that is drawn by
 code has an empty model, so give it a model that looks like it.
 
+Chests can use Hydraulic's own chest model with their texture. They also need a block state that turns the model, which
+faces south. [`lootr`](../shared/src/main/resources/hydraulic/lootr) is an example:
+
+```json
+{
+  "parent": "hydraulic:block/chest",
+  "textures": { "chest": "examplemod:entity/chest/iron" }
+}
+```
+
 ### `compat.json`
 
 Everything in it is optional.
@@ -43,7 +53,13 @@ Everything in it is optional.
   "actions": [
     { "name": "Open backpack", "payload": "examplemod:open_backpack" },
     { "name": "Next mode", "payload": "examplemod:change_mode", "data": "01" }
-  ]
+  ],
+  "models": {
+    "examplemod:backpack": {
+      "parent": "examplemod:block/backpack_base",
+      "textures": { "0": "$backpackTexture" }
+    }
+  }
 }
 ```
 
@@ -55,6 +71,10 @@ Everything in it is optional.
 sneaking, or with `/hydraulic actions`.
 - `payload` is the payload the Java client sends when the key is pressed.
 - `data` is the content of that payload in hexadecimal, for payloads that have any.
+
+**`models`** says how to write a model format that the mod adds in vanilla's, for models and block states with a
+`fabric:type` or a `loader`. `$backpackTexture` is replaced with that field of the original, and `$state.x` with the `x`
+inside its `state`.
 
 ### `screens.json`
 

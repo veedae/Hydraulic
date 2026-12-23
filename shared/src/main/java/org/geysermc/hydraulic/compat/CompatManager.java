@@ -50,6 +50,7 @@ public class CompatManager {
     private final Map<Identifier, MenuCompat> menus = new HashMap<>();
     private final Map<String, List<ActionCompat>> actions = new HashMap<>();
     private final Map<Identifier, ScreenLayout> screens = new HashMap<>();
+    private final ModelFormats models = new ModelFormats();
 
     public CompatManager(@NotNull HydraulicBootstrap bootstrap) {
         // The first one found wins, so what a server owner adds comes before what mods ship
@@ -67,6 +68,7 @@ public class CompatManager {
                 CompatDefinition definition = load(folder.resolve(DEFINITION_FILE), CompatDefinition.CODEC, CompatDefinition.EMPTY);
                 definition.menus().forEach(this.menus::putIfAbsent);
                 this.actions.computeIfAbsent(mod.id(), id -> new ArrayList<>()).addAll(definition.actions());
+                this.models.add(definition.models());
                 load(folder.resolve(SCREENS_FILE), SCREENS_CODEC, Map.of()).forEach(this.screens::putIfAbsent);
             }
         }
@@ -117,6 +119,16 @@ public class CompatManager {
     @NotNull
     public List<ActionCompat> actions(@NotNull String modId) {
         return this.actions.getOrDefault(modId, List.of());
+    }
+
+    /**
+     * Gets how to read the model formats that mods add.
+     *
+     * @return the model formats
+     */
+    @NotNull
+    public ModelFormats models() {
+        return this.models;
     }
 
     /**

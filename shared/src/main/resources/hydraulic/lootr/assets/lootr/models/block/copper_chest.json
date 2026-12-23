@@ -1,0 +1,6 @@
+{
+  "parent": "hydraulic:block/chest",
+  "textures": {
+    "chest": "lootr:entity/chest/copper"
+  }
+}
