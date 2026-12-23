@@ -1,5 +1,6 @@
 package org.geysermc.hydraulic.util;
 
+import net.kyori.adventure.key.Key;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.geysermc.pack.bedrock.resource.models.entity.ModelEntity;
@@ -34,6 +35,32 @@ public class GeoUtil {
 
     public static final String CUBE_GEOMETRY = sharedName(CUBE_KEY);
     public static final String CUBE_BONE = "cube";
+
+    /**
+     * Get the key to convert a block model with, which has the folders in its name
+     * Bedrock geometries aren't in folders, so models with the same name would replace each other
+     *
+     * @param model the key of the Java model, e.g. {@code block/window/parent/base}
+     * @return the key with a unique name, e.g. {@code block/window_parent_base}
+     */
+    @NotNull
+    public static Key flatKey(@NotNull Key model) {
+        String value = model.value();
+        int name = value.indexOf('/') + 1;
+        return Key.key(model.namespace(), value.substring(0, name) + value.substring(name).replace('/', '_'));
+    }
+
+    /**
+     * Get the geometry name for a block model
+     *
+     * @param model the key of the Java model
+     * @return the geometry name
+     */
+    @NotNull
+    public static String blockGeometry(@NotNull Key model) {
+        String name = flatKey(model).value();
+        return "geometry." + (model.namespace().equals(Key.MINECRAFT_NAMESPACE) ? "" : model.namespace() + ".") + name.substring(name.indexOf('/') + 1);
+    }
 
     /**
      * Get the geometry name for a fluid level

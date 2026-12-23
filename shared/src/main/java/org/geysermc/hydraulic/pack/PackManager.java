@@ -21,9 +21,12 @@ import org.geysermc.hydraulic.pack.converter.MultipartModelConverter;
 import org.geysermc.hydraulic.pack.converter.UvLockModelConverter;
 import org.geysermc.hydraulic.pack.modules.MetadataPackModule;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
+import org.geysermc.hydraulic.util.GeoUtil;
 import org.geysermc.pack.converter.PackConverter;
+import org.geysermc.pack.converter.pipeline.AssetConverter;
 import org.geysermc.pack.converter.pipeline.AssetConverters;
 import org.geysermc.pack.converter.pipeline.ConverterPipeline;
+import org.geysermc.pack.converter.type.model.BedrockModel;
 import org.geysermc.pack.converter.type.model.ModelStitcher;
 import org.geysermc.pack.converter.util.NioDirectoryFileTreeReader;
 import org.geysermc.pack.converter.util.VanillaPackProvider;
@@ -118,19 +121,21 @@ public class PackManager {
         this.packConverters = new ArrayList<>(AssetConverters.converters(hydraulic.isDev()));
         this.packConverters.remove(AssetConverters.MODEL);
         this.packConverters.remove(AssetConverters.MANIFEST);
+        AssetConverter<Model, BedrockModel> modelConverter = (model, context) ->
+                AssetConverters.MODEL.convert(model.toBuilder().key(GeoUtil.flatKey(model.key())).build(), context);
         this.packConverters.add(AssetConverters.create(
                 new CustomModelConverter(this.modelProvider),
-                AssetConverters.MODEL,
+                modelConverter,
                 AssetConverters.MODEL
         ));
         this.packConverters.add(AssetConverters.create(
                 new UvLockModelConverter(this.modelProvider),
-                AssetConverters.MODEL,
+                modelConverter,
                 AssetConverters.MODEL
         ));
         this.packConverters.add(AssetConverters.create(
                 new MultipartModelConverter(this.modelProvider),
-                AssetConverters.MODEL,
+                modelConverter,
                 AssetConverters.MODEL
         ));
 

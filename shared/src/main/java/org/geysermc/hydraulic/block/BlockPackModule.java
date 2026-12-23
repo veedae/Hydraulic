@@ -400,12 +400,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                             .culling(CullingRules.FLUID)
                             .build());
                 } else if (!isUnitCube(model.parent())) {
-                    String namespace = geometryKey.namespace();
-                    String value = geometryKey.value();
-
-                    String geoKey = value.substring(value.lastIndexOf('/') + 1);
-                    String geoName = "geometry." + (namespace.equals(Key.MINECRAFT_NAMESPACE) ? "" : namespace + ".") + geoKey;
-
+                    String geoName = GeoUtil.blockGeometry(geometryKey);
                     if (empty) {
                         // Dont warn for particle-only models as they are intentionally empty
                         if (model.parent() != null && !model.parent().asString().equals("minecraft:block/block")) {
