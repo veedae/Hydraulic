@@ -140,7 +140,7 @@ public final class MenuCheck {
         this.client.send(packet);
         this.client.await(ContainerClosePacket.class, ContainerClosePacket::isServerInitiated);
         // The server can run a command sent in the same tick first, and would then close the menu that opened
-        Thread.sleep(SERVER_TICK_MILLIS * 2);
+        Thread.sleep(SERVER_TICK_MILLIS * 10);
     }
 
     private List<ItemData> awaitContent(Predicate<List<ItemData>> matches) throws InterruptedException {

@@ -28,7 +28,7 @@ import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.geysermc.hydraulic.fabric.test.menu.MachineMenu;
@@ -91,10 +91,19 @@ public class ModMenus {
      * Places a block above the player and uses it, to open the menus of other mods.
      */
     private static int use(ServerPlayer player, BlockInput block) {
-        BlockPos pos = player.blockPosition().above(3);
-        block.place(player.level(), pos, Block.UPDATE_ALL);
+        BlockPos ground = player.blockPosition().above(2);
+        player.level().setBlockAndUpdate(ground, Blocks.STONE.defaultBlockState());
+        player.level().removeBlock(ground.above(), false);
+        useOn(player, ground, new ItemStack(block.getState().getBlock()));
+
+        // Some blocks have to be activated first
+        boolean used = useOn(player, ground.above(), ItemStack.EMPTY);
+        return used && player.containerMenu == player.inventoryMenu && !useOn(player, ground.above(), ItemStack.EMPTY) ? 0 : 1;
+    }
+
+    private static boolean useOn(ServerPlayer player, BlockPos pos, ItemStack item) {
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
-        return player.gameMode.useItemOn(player, player.level(), ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit).consumesAction() ? 1 : 0;
+        return player.gameMode.useItemOn(player, player.level(), item, InteractionHand.MAIN_HAND, hit).consumesAction();
     }
 
     private static int open(ServerPlayer player, MenuProvider provider) {

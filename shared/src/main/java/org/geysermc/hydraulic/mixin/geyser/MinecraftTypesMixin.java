@@ -1,12 +1,16 @@
 package org.geysermc.hydraulic.mixin.geyser;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.netty.buffer.ByteBuf;
+import org.geysermc.hydraulic.component.ModdedComponentType;
 import org.geysermc.hydraulic.sound.ModdedSounds;
 import org.geysermc.mcprotocollib.protocol.codec.MinecraftTypes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
+import java.util.Map;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 
@@ -22,6 +26,17 @@ public abstract class MinecraftTypesMixin {
     )
     private static Object allowUnknownBlockEntityType(Object type, String message) {
         return type;
+    }
+
+    /**
+     * Leave out the components mods add to items, as Geyser fails on types it doesn't know
+     */
+    @WrapOperation(
+        method = "readDataComponentPatch",
+        at = @At(value = "INVOKE", target = "Ljava/util/Map;put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;")
+    )
+    private static Object skipModdedComponent(Map<Object, Object> components, Object type, Object component, Operation<Object> original) {
+        return type instanceof ModdedComponentType ? null : original.call(components, type, component);
     }
 
     // TODO: Temporary custom sound passthrough until we have a proper fix in place.

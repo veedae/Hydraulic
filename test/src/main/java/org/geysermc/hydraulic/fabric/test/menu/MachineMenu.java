@@ -10,6 +10,7 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.geysermc.hydraulic.fabric.test.ModItems;
 import org.geysermc.hydraulic.fabric.test.ModMenus;
 
 /**
@@ -47,7 +48,9 @@ public class MachineMenu extends AbstractContainerMenu {
         switch (button) {
             case BUTTON_START -> {
                 this.progress.set(0, 50);
-                this.container.setItem(OUTPUT, new ItemStack(Items.DIAMOND));
+                ItemStack output = new ItemStack(Items.DIAMOND);
+                output.set(ModItems.CHARGE, 5);
+                this.container.setItem(OUTPUT, output);
             }
             case BUTTON_RESET -> {
                 this.progress.set(0, 0);
