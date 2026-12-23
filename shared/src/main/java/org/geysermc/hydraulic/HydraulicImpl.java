@@ -164,7 +164,7 @@ public class HydraulicImpl implements EventRegistrar {
      */
     @NotNull
     public ModStorage modStorage(@NotNull ModInfo mod) {
-        return this.modStorage.computeIfAbsent(mod.id(), e -> ModStorage.load(mod));
+        return this.modStorage.computeIfAbsent(mod.id(), e -> new ModStorage(mod));
     }
 
     /**

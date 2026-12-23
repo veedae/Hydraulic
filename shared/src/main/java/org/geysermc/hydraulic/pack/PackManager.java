@@ -1,7 +1,6 @@
 package org.geysermc.hydraulic.pack;
 
 import com.google.common.collect.ListMultimap;
-import com.google.common.collect.Maps;
 import com.google.common.collect.Multimap;
 import com.google.common.collect.MultimapBuilder;
 import com.mojang.logging.LogUtils;
@@ -22,26 +21,32 @@ import org.geysermc.hydraulic.pack.converter.UvLockModelConverter;
 import org.geysermc.hydraulic.pack.modules.MetadataPackModule;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.geysermc.hydraulic.util.GeoUtil;
+import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.geysermc.pack.converter.PackConverter;
 import org.geysermc.pack.converter.pipeline.AssetConverter;
 import org.geysermc.pack.converter.pipeline.AssetConverters;
 import org.geysermc.pack.converter.pipeline.ConverterPipeline;
 import org.geysermc.pack.converter.type.model.BedrockModel;
 import org.geysermc.pack.converter.type.model.ModelStitcher;
+import org.geysermc.pack.converter.util.LogListener;
 import org.geysermc.pack.converter.util.NioDirectoryFileTreeReader;
 import org.geysermc.pack.converter.util.VanillaPackProvider;
+import org.apache.commons.io.file.PathUtils;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import team.unnamed.creative.ResourcePack;
 import team.unnamed.creative.model.Model;
+import team.unnamed.creative.resources.MergeStrategy;
 import team.unnamed.creative.serialize.minecraft.MinecraftResourcePackReader;
 
+import javax.imageio.ImageIO;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -81,6 +86,7 @@ public class PackManager {
     private final ListMultimap<String, Identifier> modsToBlocks = MultimapBuilder.hashKeys().arrayListValues().build();
     private final ListMultimap<String, Identifier> modsToItems = MultimapBuilder.hashKeys().arrayListValues().build();
 
+    private final Map<String, ResourcePack> modPacks = new LinkedHashMap<>();
     private List<ConverterPipeline<?, ?>> packConverters;
     private ModelStitcher.Provider modelProvider;
     private ResourcePack vanillaPack;
@@ -96,11 +102,13 @@ public class PackManager {
     public void initialize() {
         initializeModLookups();
 
+        // Load any image plugins
+        ImageIO.scanForPlugins();
+
         final Collection<ModInfo> mods = this.hydraulic.mods();
         final Collection<ModInfo> allMods = this.hydraulic.allMods();
-        final Map<String, List<ResourcePack>> modPacks = Maps.newHashMapWithExpectedSize(allMods.size());
         for (final ModInfo mod : allMods) {
-            modPacks.put(mod.id(), mod.roots().stream().map(path -> readPack(mod, path)).toList());
+            this.modPacks.put(mod.id(), readPack(mod));
         }
 
         try {
@@ -116,7 +124,7 @@ public class PackManager {
         );
 
         this.vanillaPack = MinecraftResourcePackReader.minecraft().readFromZipFile(this.getVanillaPath());
-        this.modelProvider = createModelProvider(allMods, modPacks, this.vanillaPack);
+        this.modelProvider = createModelProvider(this.modPacks.values(), this.vanillaPack);
 
         this.packConverters = new ArrayList<>(AssetConverters.converters(hydraulic.isDev()));
         this.packConverters.remove(AssetConverters.MODEL);
@@ -154,7 +162,7 @@ public class PackManager {
 
                 if (module.hasPreProcessors()) {
                     try {
-                        module.preProcess0(new PackPreProcessContext(this.hydraulic, mod, module, modPacks.get(mod.id()), this.modelProvider, this.vanillaPack));
+                        module.preProcess0(new PackPreProcessContext(this.hydraulic, mod, module, this.modPacks.get(mod.id()), this.modelProvider, this.vanillaPack));
                     } catch (Throwable t) {
                         LOGGER.error("Failed to pre-process mod {} for module {}", mod.id(), module.getClass().getSimpleName(), t);
                     }
@@ -166,19 +174,22 @@ public class PackManager {
     }
 
     /**
-     * Reads the resources of a mod. A mod whose resources can't be read gets an empty pack, so it doesn't stop the server.
+     * Reads the resources of a mod. Resources that can't be read are left out, so they don't stop the server.
      *
      * @param mod the mod to read the resources of
-     * @param root the root path of the mod to read
-     * @return the resources in the given root
+     * @return the resources, using the first root of the mod that has each of them
      */
-    private static ResourcePack readPack(@NotNull ModInfo mod, @NotNull Path root) {
-        try {
-            return MinecraftResourcePackReader.minecraft().read(NioDirectoryFileTreeReader.read(root));
-        } catch (Exception e) {
-            LOGGER.error("Failed to read the resources of mod {}", mod.id(), e);
-            return ResourcePack.resourcePack();
+    @NotNull
+    private static ResourcePack readPack(@NotNull ModInfo mod) {
+        ResourcePack pack = ResourcePack.resourcePack();
+        for (Path root : mod.roots()) {
+            try {
+                pack.merge(MinecraftResourcePackReader.minecraft().read(NioDirectoryFileTreeReader.read(root)), MergeStrategy.mergeAndKeepFirstOnError());
+            } catch (RuntimeException e) {
+                LOGGER.error("Failed to read the resources of mod {}", mod.id(), e);
+            }
         }
+        return pack;
     }
 
     /**
@@ -196,40 +207,30 @@ public class PackManager {
             pipelines.addAll(module.converters(mod));
         }
 
-        PackConverter converter = new PackConverter()
-                .packName(mod.name())
-                .logListener(new PackLogListener(LoggerFactory.getLogger(LOGGER.getName() + "/" + mod.id())))
-                .converters(pipelines)
-                .output(packPath)
-                .vanillaPackPath(vanillaPath)
-                .vanillaPackVersion(SharedConstants.getCurrentVersion().id())
-                .textureSubdirectory(mod.namespace())
-                .packageHandler(new PackPackager());
+        LogListener logListener = new PackLogListener(LoggerFactory.getLogger(LOGGER.getName() + "/" + mod.id()));
+        ResourcePack javaPack = this.modPacks.get(mod.id());
+        Path packFolder = packPath.resolveSibling(mod.id());
+        BedrockResourcePack bedrockPack = new BedrockResourcePack(packFolder);
 
-        converter.postProcessor((javaPack, bedrockPack) -> {
-            for (PackModule<?> module : this.modules) {
-                PackPostProcessContext context = new PackPostProcessContext(this.hydraulic, mod, module, converter, javaPack, bedrockPack, packPath, modelProvider);
-                if (!module.test(context)) {
-                    continue;
-                }
+        // PackConverter would read the resources of the mod and vanilla again for each pack, which needs a lot of memory
+        for (ConverterPipeline<?, ?> pipeline : pipelines) {
+            pipeline.convert(javaPack, Optional.of(this.vanillaPack), bedrockPack, mod.name(), mod.namespace(), logListener);
+        }
 
-                module.postProcess0(context);
+        for (PackModule<?> module : this.modules) {
+            PackPostProcessContext context = new PackPostProcessContext(this.hydraulic, mod, module, javaPack, bedrockPack, packPath, modelProvider);
+            if (!module.test(context)) {
+                continue;
             }
-        });
 
-        try {
-            // Later files replace earlier ones, while the first root should win
-            for (final Path root : List.copyOf(mod.roots()).reversed()) {
-                converter.input(root, false).convert();
-            }
-        } catch (IOException ex) {
-            LOGGER.error("Failed to convert mod {} to pack", mod.id(), ex);
-            return false;
+            module.postProcess0(context);
         }
 
         // Now export the pack
         try {
-            converter.pack();
+            bedrockPack.export();
+            new PackPackager().pack(new PackConverter(), packFolder, packPath, logListener);
+            PathUtils.deleteDirectory(packFolder);
         } catch (IOException ex) {
             LOGGER.error("Failed to export pack for mod {}", mod.id(), ex);
         }
@@ -313,26 +314,16 @@ public class PackManager {
     /**
      * Creates a {@link ModelStitcher.Provider} that first searches mods, then the Vanilla pack.
      *
-     * @param mods The mods to search through.
-     * @param modPacks A {@link Map} from mod ID to a {@link List} of {@link ResourcePack}s contained within that mod.
-     *                 There may be multiple {@link ResourcePack}s in a mod if there are multiple resource roots for the
-     *                 mod.
+     * @param modPacks The {@link ResourcePack}s of the mods to search through.
      * @param vanillaResourcePack The Vanilla pack.
      * @return A {@link ModelStitcher.Provider} that searches through mods and the Vanilla pack.
      */
     private static ModelStitcher.Provider createModelProvider(
-        Collection<ModInfo> mods,
-        Map<String, List<ResourcePack>> modPacks,
+        Collection<ResourcePack> modPacks,
         ResourcePack vanillaResourcePack
     ) {
-        final List<ResourcePack> flattenedPacks = mods.stream()
-            .map(ModInfo::id)
-            .map(modPacks::get)
-            .flatMap(List::stream)
-            .toList();
-
         return key -> {
-            for (final ResourcePack pack : flattenedPacks) {
+            for (final ResourcePack pack : modPacks) {
                 final Model model = pack.model(key);
                 if (model != null) {
                     return model;

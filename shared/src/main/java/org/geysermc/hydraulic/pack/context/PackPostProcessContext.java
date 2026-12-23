@@ -4,7 +4,6 @@ import org.geysermc.hydraulic.HydraulicImpl;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
-import org.geysermc.pack.converter.PackConverter;
 import org.geysermc.pack.converter.type.model.ModelStitcher;
 import org.jetbrains.annotations.NotNull;
 import team.unnamed.creative.ResourcePack;
@@ -18,7 +17,6 @@ import java.nio.file.Path;
  * @param <T> the module type
  */
 public class PackPostProcessContext<T extends PackModule<T>> extends PackContext<T> {
-    private final PackConverter converter;
     private final ResourcePack javaPack;
     private final BedrockResourcePack bedrockPack;
     private final Path path;
@@ -28,7 +26,6 @@ public class PackPostProcessContext<T extends PackModule<T>> extends PackContext
         @NotNull HydraulicImpl hydraulic,
         @NotNull ModInfo mod,
         @NotNull T module,
-        @NotNull PackConverter converter,
         @NotNull ResourcePack javaPack,
         @NotNull BedrockResourcePack bedrockPack,
         @NotNull Path path,
@@ -36,21 +33,10 @@ public class PackPostProcessContext<T extends PackModule<T>> extends PackContext
     ) {
         super(hydraulic, mod, module);
 
-        this.converter = converter;
         this.javaPack = javaPack;
         this.bedrockPack = bedrockPack;
         this.path = path;
         this.modelProvider = modelProvider;
-    }
-
-    /**
-     * Gets the pack converter.
-     *
-     * @return the pack converter
-     */
-    @NotNull
-    public PackConverter converter() {
-        return this.converter;
     }
 
     /**

@@ -125,21 +125,15 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         }
 
         ModStorage storage = context.storage();
-        if (storage.materials().materials().isEmpty()) {
-            PackLogListener packLogListener = new PackLogListener(context.logger());
-
-            Materials materials = new Materials();
-            for (Model model : context.assets(ResourcePack::models)) {
-                Model stitchedModel = new ModelStitcher(context.modelProvider(), model, packLogListener).stitch();
-                if (stitchedModel == null) {
-                    context.logger().warn("Could not find a stitched model for block {}", model.key());
-                    continue;
-                }
-
-                materials.addMaterial(model.key().toString(), createMaterial(stitchedModel));
+        PackLogListener packLogListener = new PackLogListener(context.logger());
+        for (Model model : context.assets(ResourcePack::models)) {
+            Model stitchedModel = new ModelStitcher(context.modelProvider(), model, packLogListener).stitch();
+            if (stitchedModel == null) {
+                context.logger().warn("Could not find a stitched model for block {}", model.key());
+                continue;
             }
 
-            storage.materials(materials);
+            storage.materials().addMaterial(model.key().toString(), createMaterial(stitchedModel));
         }
 
         // Check for empty models and pick each block's render method
@@ -230,8 +224,6 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 geometryCulling.put(entry.getKey(), cullingId);
             }
         }
-
-        storage.save();
     }
 
     /**

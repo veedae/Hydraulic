@@ -17,7 +17,7 @@ import java.util.function.Function;
  * @param <T> the module type
  */
 public class PackPreProcessContext<T extends PackModule<T>> extends PackContext<T> {
-    private final Collection<ResourcePack> packs;
+    private final ResourcePack pack;
     private final ModelStitcher.Provider modelProvider;
     private final ResourcePack vanillaPack;
 
@@ -25,13 +25,13 @@ public class PackPreProcessContext<T extends PackModule<T>> extends PackContext<
         @NotNull HydraulicImpl hydraulic,
         @NotNull ModInfo mod,
         @NotNull T module,
-        @NotNull Collection<ResourcePack> packs,
+        @NotNull ResourcePack pack,
         @NotNull ModelStitcher.Provider modelProvider,
         @NotNull ResourcePack vanillaPack
     ) {
         super(hydraulic, mod, module);
 
-        this.packs = packs;
+        this.pack = pack;
         this.modelProvider = modelProvider;
         this.vanillaPack = vanillaPack;
     }
@@ -42,8 +42,8 @@ public class PackPreProcessContext<T extends PackModule<T>> extends PackContext<
      * @return the pack
      */
     @NotNull
-    public Collection<ResourcePack> packs() {
-        return this.packs;
+    public ResourcePack pack() {
+        return this.pack;
     }
 
     @NotNull
@@ -62,7 +62,7 @@ public class PackPreProcessContext<T extends PackModule<T>> extends PackContext<
     }
 
     @NotNull
-    public <A> Iterable<A> assets(Function<ResourcePack, Collection<A>> extractor) {
-        return packs.stream().map(extractor).flatMap(Collection::stream)::iterator;
+    public <A> Collection<A> assets(Function<ResourcePack, Collection<A>> extractor) {
+        return extractor.apply(this.pack);
     }
 }

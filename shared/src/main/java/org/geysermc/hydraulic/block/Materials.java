@@ -3,7 +3,6 @@ package org.geysermc.hydraulic.block;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -33,16 +32,6 @@ public class Materials {
     @Nullable
     public Material material(@NotNull String identifier) {
         return this.materials.get(identifier);
-    }
-
-    /**
-     * Gets all the materials.
-     *
-     * @return all the materials
-     */
-    @NotNull
-    public Map<String, Material> materials() {
-        return Collections.unmodifiableMap(this.materials);
     }
 
     public static class Material {
