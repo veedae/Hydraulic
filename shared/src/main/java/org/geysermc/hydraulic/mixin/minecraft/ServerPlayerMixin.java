@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Tells the menu translator when a player opens or closes a menu, and shows the items in the blocks around them.
  */
 @Mixin(ServerPlayer.class)
-public abstract class ServerPlayerMixin implements MenuTranslatorHolder {
+public abstract class ServerPlayerMixin implements MenuTranslatorHolder, ItemHolderDisplay.Owner {
     @Unique
     private final MenuTranslator hydraulic$menuTranslator = new MenuTranslator((ServerPlayer) (Object) this);
 
@@ -25,6 +25,11 @@ public abstract class ServerPlayerMixin implements MenuTranslatorHolder {
     @Override
     public MenuTranslator hydraulic$menuTranslator() {
         return this.hydraulic$menuTranslator;
+    }
+
+    @Override
+    public ItemHolderDisplay hydraulic$items() {
+        return this.hydraulic$items;
     }
 
     // Runs just before the menu sends its contents

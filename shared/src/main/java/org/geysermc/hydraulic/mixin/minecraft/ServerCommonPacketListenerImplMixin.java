@@ -19,6 +19,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
 import org.geysermc.geyser.api.GeyserApi;
+import org.geysermc.hydraulic.entity.ItemHolderDisplay;
 import org.geysermc.hydraulic.menu.MenuTranslator;
 import org.geysermc.hydraulic.menu.MenuTranslatorHolder;
 import org.geysermc.mcprotocollib.protocol.data.game.entity.metadata.MetadataTypes;
@@ -54,6 +55,13 @@ public abstract class ServerCommonPacketListenerImplMixin {
             ci.cancel();
         } else if (menus.send(packet)) {
             ci.cancel();
+        }
+    }
+
+    @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V", at = @At("HEAD"))
+    private void hydraulic$findItems(Packet<?> packet, ChannelFutureListener listener, CallbackInfo ci) {
+        if ((Object) this instanceof ServerGamePacketListenerImpl game && this.hydraulic$isBedrock()) {
+            ((ItemHolderDisplay.Owner) game.player).hydraulic$items().receive(packet);
         }
     }
 

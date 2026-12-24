@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.hydraulic.menu.screen.ScreenLayout;
 import org.geysermc.hydraulic.platform.HydraulicBootstrap;
@@ -49,6 +50,7 @@ public class CompatManager {
     private final Map<Identifier, MenuCompat> menus = new HashMap<>();
     private final Map<String, List<ActionCompat>> actions = new HashMap<>();
     private final Map<Identifier, List<PartCompat>> parts = new HashMap<>();
+    private final Map<Identifier, Map<String, Vec3>> items = new HashMap<>();
     private final Map<Identifier, ScreenLayout> screens = new HashMap<>();
     private final ModelFormats models = new ModelFormats();
 
@@ -69,6 +71,7 @@ public class CompatManager {
                 definition.menus().forEach(this.menus::putIfAbsent);
                 this.actions.computeIfAbsent(mod.id(), id -> new ArrayList<>()).addAll(definition.actions());
                 definition.parts().forEach(this.parts::putIfAbsent);
+                definition.items().forEach(this.items::putIfAbsent);
                 this.models.add(definition.models());
                 load(folder.resolve(SCREENS_FILE), SCREENS_CODEC, Map.of()).forEach(this.screens::putIfAbsent);
             }
@@ -131,6 +134,22 @@ public class CompatManager {
     @NotNull
     public List<PartCompat> parts(@NotNull Identifier block) {
         return this.parts.getOrDefault(block, List.of());
+    }
+
+    /**
+     * Gets where a block shows the items it holds.
+     *
+     * @param block the ID of the block
+     * @return the places by the name the block saves the items with, or {@code null} if nothing says where the mod's
+     *     blocks show their items
+     */
+    @Nullable
+    public Map<String, Vec3> items(@NotNull Identifier block) {
+        Map<String, Vec3> places = this.items.get(block);
+        if (places == null && this.items.keySet().stream().anyMatch(id -> id.getNamespace().equals(block.getNamespace()))) {
+            return Map.of();
+        }
+        return places;
     }
 
     /**

@@ -60,6 +60,9 @@ Everything in it is optional.
       { "model": "examplemod:block/machine_wheel", "x": 90, "when": { "powered": "true" } }
     ]
   },
+  "items": {
+    "examplemod:pedestal": { "Item": [0.5, 0.75, 0.5] }
+  },
   "models": {
     "examplemod:backpack": {
       "parent": "examplemod:block/backpack_base",
@@ -86,6 +89,11 @@ the parts that the block's item has and the block doesn't, so only blocks that s
 
 If the block has no model of its own, it's turned by its `facing` or `axis`. [`create`](../shared/src/main/resources/hydraulic/create)
 is an example.
+
+**`items`** is where blocks show the items they hold, such as the one on a pedestal. Without it, Hydraulic shows the items of
+every block whose renderer draws some, on top of the block. With it, only the blocks in it show items.
+- The name is the one that the block entity sends the items to the client with, which `/data get block` usually shows too.
+- The position is in a block that faces north. Hydraulic turns it with the block.
 
 **`models`** says how to write a model format that the mod adds in vanilla's, for models and block states with a
 `fabric:type`, a `loader` or, in block states for NeoForge, a `type`. `$backpackTexture` is replaced with that field of
@@ -119,9 +127,10 @@ for mods that can't depend on Hydraulic.
 
 ## Items that lie in blocks
 
-Belts, pedestals and the like draw the items they hold with code. If the block entity implements
-[`ItemHolder`](../shared/src/main/java/org/geysermc/hydraulic/api/ItemHolder.java), Hydraulic shows them to Bedrock players
-as items that lie there, and moves them along. Hydraulic does this for Create's belts.
+Hydraulic shows the items that a block draws where [`compat.json`](#compatjson) says, or on top of the block. If they move,
+like on a belt, the block entity can implement
+[`ItemHolder`](../shared/src/main/java/org/geysermc/hydraulic/api/ItemHolder.java) to say where they are. Hydraulic does this
+for Create's belts.
 
 ## Settings that are changed on the block
 
