@@ -29,6 +29,13 @@ class ModelFormatsTest {
     }
 
     @Test
+    void readsTheNamesNeoForgeUses() {
+        String expected = "{'parent': 'block/stone'}";
+        assertRewrites(expected, "{'loader': 'mod:custom'}", expected);
+        assertRewrites(expected, "{'type': 'mod:custom'}", expected);
+    }
+
+    @Test
     void keepsOtherFormats() {
         String model = "{'fabric:type': 'mod:other', 'parent': 'block/cube_all'}";
         assertRewrites("{'parent': 'block/stone'}", model, model);

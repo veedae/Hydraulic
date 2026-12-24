@@ -73,8 +73,8 @@ sneaking, or with `/hydraulic actions`.
 - `data` is the content of that payload in hexadecimal, for payloads that have any.
 
 **`models`** says how to write a model format that the mod adds in vanilla's, for models and block states with a
-`fabric:type` or a `loader`. `$backpackTexture` is replaced with that field of the original, and `$state.x` with the `x`
-inside its `state`.
+`fabric:type`, a `loader` or, in block states for NeoForge, a `type`. `$backpackTexture` is replaced with that field of
+the original, and `$state.x` with the `x` inside its `state`.
 
 ### `screens.json`
 

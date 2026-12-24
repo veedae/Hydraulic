@@ -18,8 +18,8 @@ import java.util.Objects;
  * Every format has a template, in which {@code "$field"} is replaced with that field of the original.
  */
 public final class ModelFormats {
-    /** Where Fabric and NeoForge have the name of the format. */
-    private static final List<String> NAME_FIELDS = List.of("fabric:type", "loader");
+    /** Where Fabric's files, NeoForge's models and NeoForge's block states have the name of the format. */
+    private static final List<String> NAME_FIELDS = List.of("fabric:type", "loader", "type");
     private static final String PLACEHOLDER = "$";
 
     private final Map<Identifier, JsonElement> templates = new HashMap<>();

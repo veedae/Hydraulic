@@ -21,6 +21,7 @@ import team.unnamed.creative.serialize.minecraft.GsonUtil;
 import team.unnamed.creative.serialize.minecraft.ResourceCategories;
 import team.unnamed.creative.serialize.minecraft.ResourceCategory;
 import team.unnamed.creative.serialize.minecraft.io.JsonResourceDeserializer;
+import team.unnamed.creative.serialize.minecraft.item.ItemSerializer;
 
 import java.io.IOException;
 import java.util.Map;
@@ -92,7 +93,9 @@ public abstract class MinecraftResourcePackReaderImplMixin {
         }
 
         try {
-            return instance.deserializeFromJson(HydraulicImpl.instance().compat().models().rewrite(jsonElement), key, currentFormat());
+            // Item definitions have types of their own, which can have the same names
+            JsonElement json = instance instanceof ItemSerializer ? jsonElement : HydraulicImpl.instance().compat().models().rewrite(jsonElement);
+            return instance.deserializeFromJson(json, key, currentFormat());
         } catch (Exception e) {
             LOGGER.error("Failed to deserialize JSON (" + key + "): " + e.getMessage());
         }
