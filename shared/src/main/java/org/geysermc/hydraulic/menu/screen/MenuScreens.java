@@ -1,5 +1,6 @@
 package org.geysermc.hydraulic.menu.screen;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -33,7 +34,7 @@ public final class MenuScreens {
      * @return whether the menu can't be created without a player
      */
     public static boolean isUnknown(@NotNull Identifier type) {
-        return UNKNOWN.contains(type);
+        return UNKNOWN.contains(type) || !BuiltInRegistries.MENU.containsKey(type);
     }
 
     /**

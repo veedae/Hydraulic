@@ -54,6 +54,20 @@ public abstract class ServerCommonPacketListenerImplMixin {
         }
     }
 
+    /**
+     * Geyser doesn't know the packets that mods add to the game's own protocols
+     */
+    @Inject(
+            method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private void hydraulic$dropUnknown(Packet<?> packet, ChannelFutureListener listener, CallbackInfo ci) {
+        if (!packet.type().id().getNamespace().equals("minecraft") && this.hydraulic$isBedrock()) {
+            ci.cancel();
+        }
+    }
+
     @ModifyVariable(
             method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V",
             at = @At("HEAD"),

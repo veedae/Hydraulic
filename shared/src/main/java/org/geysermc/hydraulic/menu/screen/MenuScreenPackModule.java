@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Makes the chests shown for modded menus look like the menus' Java screens.
@@ -46,8 +47,9 @@ public class MenuScreenPackModule extends PackModule<MenuScreenPackModule> {
     }
 
     private void findScreens(@NotNull PackEventContext<GeyserDefineResourcePacksEvent, MenuScreenPackModule> context) {
-        List<Identifier> types = BuiltInRegistries.MENU.keySet().stream()
+        List<Identifier> types = Stream.concat(BuiltInRegistries.MENU.keySet().stream(), context.hydraulic().compat().screens().stream())
                 .filter(type -> type.getNamespace().equals(context.mod().namespace()))
+                .distinct()
                 .toList();
         ConduitContext code = types.isEmpty() ? null : context.modCode();
         if (code == null) {
@@ -94,7 +96,7 @@ public class MenuScreenPackModule extends PackModule<MenuScreenPackModule> {
     private static AbstractContainerMenu createMenu(@NotNull MinecraftServer server, @NotNull Identifier type) {
         try {
             ServerPlayer player = new ServerPlayer(server, server.overworld(), MENU_PLAYER, ClientInformation.createDefault());
-            return BuiltInRegistries.MENU.getValue(type).create(0, player.getInventory());
+            return BuiltInRegistries.MENU.getOptional(type).map(menu -> menu.create(0, player.getInventory())).orElse(null);
         } catch (RuntimeException e) {
             return null;
         }

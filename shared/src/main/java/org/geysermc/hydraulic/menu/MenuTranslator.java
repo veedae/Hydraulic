@@ -23,6 +23,7 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
+import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.hydraulic.HydraulicImpl;
 import org.geysermc.hydraulic.compat.MenuCompat;
 import org.geysermc.hydraulic.menu.screen.MenuScreen;
@@ -32,6 +33,7 @@ import org.geysermc.hydraulic.mixin.minecraft.AbstractContainerMenuAccessor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.reflect.RecordComponent;
 import java.util.List;
 
 /**
@@ -49,7 +51,7 @@ public final class MenuTranslator {
     private final ServerPlayer player;
 
     // The title of the menu being opened, until the server gets to the menu itself
-    private Component title;
+    private Component title = Component.empty();
 
     private AbstractContainerMenu menu;
     private MenuCompat compat;
@@ -72,18 +74,33 @@ public final class MenuTranslator {
      */
     @Nullable
     public static Component moddedTitle(@NotNull Packet<?> packet) {
-        if (packet instanceof ClientboundOpenScreenPacket open && isModded(open.getType())) {
-            return open.getTitle();
-        }
-        if (packet instanceof ClientboundCustomPayloadPacket custom) {
-            return HydraulicImpl.instance().menuTitle(custom.payload());
+        return switch (packet) {
+            case ClientboundOpenScreenPacket open when isModded(BuiltInRegistries.MENU.getKey(open.getType())) -> open.getTitle();
+            case ClientboundCustomPayloadPacket custom -> HydraulicImpl.instance().menuTitle(custom.payload());
+            case Record added when isModded(packet.type().id()) -> text(added);
+            default -> null;
+        };
+    }
+
+    /**
+     * Gets the text in a packet that a mod added. If it opens a menu, that is the title.
+     */
+    @Nullable
+    private static Component text(@NotNull Record packet) {
+        try {
+            for (RecordComponent component : packet.getClass().getRecordComponents()) {
+                if (component.getType() == Component.class) {
+                    return (Component) component.getAccessor().invoke(packet);
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            return null;
         }
         return null;
     }
 
-    private static boolean isModded(@NotNull MenuType<?> type) {
-        Identifier id = BuiltInRegistries.MENU.getKey(type);
-        return id != null && !id.getNamespace().equals(Identifier.DEFAULT_NAMESPACE);
+    private static boolean isModded(@Nullable Identifier type) {
+        return type != null && !type.getNamespace().equals(Identifier.DEFAULT_NAMESPACE);
     }
 
     /**
@@ -108,37 +125,37 @@ public final class MenuTranslator {
      * @param menu the menu the server opened
      */
     public void opened(@NotNull AbstractContainerMenu menu) {
-        if (this.title == null) {
+        Identifier id = MenuIds.of(menu);
+        if (id == null || !GeyserApi.api().isBedrockPlayer(this.player.getUUID())) {
             return;
         }
 
         MenuType<?> type = vanillaType(menu);
         if (type == null) {
             this.menu = menu;
-            this.compat = HydraulicImpl.instance().compat().menu(menu.getType());
-            this.layout = this.layout(menu);
+            this.compat = HydraulicImpl.instance().compat().menu(id);
+            this.layout = this.layout(menu, id);
             this.page = 0;
             this.values = new int[((AbstractContainerMenuAccessor) menu).hydraulic$dataSlots().size()];
             type = CHESTS.get(this.layout.rows() - 1);
         }
 
         this.player.connection.send(new ClientboundOpenScreenPacket(menu.containerId, type, this.title));
-        this.title = null;
+        this.title = Component.empty();
     }
 
     /**
      * Creates the layout for a menu, choosing the Bedrock screen that looks like its Java one if there is one.
      */
     @NotNull
-    private MenuLayout layout(@NotNull AbstractContainerMenu menu) {
+    private MenuLayout layout(@NotNull AbstractContainerMenu menu, @NotNull Identifier id) {
         List<MenuLayout.SlotInfo> slots = MenuLayout.slots(menu);
         List<MenuCell> extras = MenuLayout.extras(menu, this.compat);
-        Identifier type = BuiltInRegistries.MENU.getKey(menu.getType());
-        if (MenuScreens.isUnknown(type)) {
-            HydraulicImpl.instance().compat().learnScreen(type, ScreenLayout.of(menu));
+        if (MenuScreens.isUnknown(id)) {
+            HydraulicImpl.instance().compat().learnScreen(id, ScreenLayout.of(menu));
         }
 
-        MenuScreen screen = MenuScreens.get(type);
+        MenuScreen screen = MenuScreens.get(id);
         MenuLayout layout = screen == null ? null : MenuLayout.onScreen(screen.layout(), slots, extras);
         if (layout != null) {
             this.title = screen.mark(this.title);

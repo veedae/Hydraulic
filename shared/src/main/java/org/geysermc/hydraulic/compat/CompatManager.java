@@ -6,9 +6,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.inventory.MenuType;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.hydraulic.menu.screen.ScreenLayout;
 import org.geysermc.hydraulic.platform.HydraulicBootstrap;
@@ -28,6 +26,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -106,8 +105,8 @@ public class CompatManager {
      * @return the fixes, which are empty if there are none
      */
     @NotNull
-    public MenuCompat menu(@NotNull MenuType<?> type) {
-        return this.menus.getOrDefault(BuiltInRegistries.MENU.getKey(type), MenuCompat.EMPTY);
+    public MenuCompat menu(@NotNull Identifier type) {
+        return this.menus.getOrDefault(type, MenuCompat.EMPTY);
     }
 
     /**
@@ -129,6 +128,16 @@ public class CompatManager {
     @NotNull
     public ModelFormats models() {
         return this.models;
+    }
+
+    /**
+     * Gets the menus with a known {@link ScreenLayout}.
+     *
+     * @return the types of the menus
+     */
+    @NotNull
+    public Set<Identifier> screens() {
+        return this.screens.keySet();
     }
 
     /**
