@@ -2,6 +2,7 @@ package org.geysermc.hydraulic.action;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import org.geysermc.cumulus.form.CustomForm;
@@ -41,8 +42,14 @@ public final class BlockSettingsForm {
         form.validResultHandler(response -> player.level().getServer().execute(() -> {
             if (!block.isRemoved() && player.isWithinBlockInteractionRange(block.getBlockPos(), 1)) {
                 for (int i = 0; i < settings.size(); i++) {
-                    change(settings.get(i), response.get(i).getAsString());
+                    BlockSetting setting = settings.get(i);
+                    String answer = response.get(i).getAsString();
+                    if (!answer.equals(setting.value())) {
+                        setting.change().accept(answer);
+                    }
                 }
+                block.setChanged();
+                player.level().sendBlockUpdated(block.getBlockPos(), block.getBlockState(), block.getBlockState(), Block.UPDATE_CLIENTS);
             }
         }));
         return GeyserApi.api().sendForm(player.getUUID(), form);
@@ -51,24 +58,13 @@ public final class BlockSettingsForm {
     private static void addSetting(CustomForm.Builder form, BlockSetting setting) {
         String name = setting.name().getString();
         if (!setting.options().isEmpty()) {
-            form.dropdown(name, setting.options().stream().map(Component::getString).toList(), setting.value());
+            form.dropdown(name, setting.options().stream().map(Component::getString).toList(), Integer.parseInt(setting.value()));
+        } else if (setting.min() == setting.max()) {
+            form.input(name, "", setting.value());
         } else if (setting.max() - setting.min() <= MAX_SLIDER_STEPS) {
-            form.slider(name, setting.min(), setting.max(), 1, setting.value());
+            form.slider(name, setting.min(), setting.max(), 1, Integer.parseInt(setting.value()));
         } else {
-            form.input(name + " (" + setting.min() + " - " + setting.max() + ")", "", Integer.toString(setting.value()));
-        }
-    }
-
-    private static void change(BlockSetting setting, String answer) {
-        int value;
-        try {
-            value = (int) Double.parseDouble(answer);
-        } catch (NumberFormatException e) {
-            return;
-        }
-
-        if (value != setting.value() && value >= setting.min() && value <= setting.max()) {
-            setting.change().accept(value);
+            form.input(name + " (" + setting.min() + " - " + setting.max() + ")", "", setting.value());
         }
     }
 }
