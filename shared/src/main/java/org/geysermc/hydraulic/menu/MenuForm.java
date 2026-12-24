@@ -17,14 +17,14 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Shows menus without slots to Bedrock players as a form.
+ * Shows menus and their settings to Bedrock players as forms.
  */
 final class MenuForm {
     private MenuForm() {
     }
 
     /**
-     * Shows a menu to the player who opened it.
+     * Shows a menu to the player who opened it, unless it has slots.
      *
      * @param player the player
      * @param menu the menu
@@ -32,7 +32,8 @@ final class MenuForm {
      * @return false if the menu can't be shown as a form
      */
     static boolean show(@NotNull ServerPlayer player, @NotNull AbstractContainerMenu menu, @NotNull Component title) {
-        if (!(menu instanceof ChoiceMenu) && !(menu instanceof SettingsMenu)) {
+        boolean hasSlots = MenuLayout.slots(menu).stream().anyMatch(slot -> !slot.isInventory());
+        if (!(menu instanceof ChoiceMenu) && (!(menu instanceof SettingsMenu) || hasSlots)) {
             return false;
         }
 
@@ -41,7 +42,7 @@ final class MenuForm {
             if (menu instanceof ChoiceMenu choiceMenu) {
                 showChoices(player, menu, title, choiceMenu.choices(player));
             } else if (menu instanceof SettingsMenu settingsMenu) {
-                showSettings(player, menu, title, settingsMenu);
+                showSettings(player, menu, title, settingsMenu, player::closeContainer);
             }
         });
         return true;
@@ -55,10 +56,20 @@ final class MenuForm {
         GeyserApi.api().sendForm(player.getUUID(), form);
     }
 
-    private static void showSettings(ServerPlayer player, AbstractContainerMenu menu, Component title, SettingsMenu settingsMenu) {
+    /**
+     * Shows the settings of a menu.
+     *
+     * @param player the player
+     * @param menu the menu
+     * @param title the title of the form
+     * @param settingsMenu the menu again
+     * @param closed what to do once the form is closed, if the menu is still open
+     */
+    static void showSettings(@NotNull ServerPlayer player, @NotNull AbstractContainerMenu menu, @NotNull Component title,
+                             @NotNull SettingsMenu settingsMenu, @NotNull Runnable closed) {
         List<Setting> settings = settingsMenu.settings(player);
         if (settings.isEmpty()) {
-            player.closeContainer();
+            closed.run();
             return;
         }
 
@@ -66,9 +77,9 @@ final class MenuForm {
         form.validResultHandler(response -> whileOpen(player, menu, () -> {
             SettingsForm.change(settings, response);
             settingsMenu.submit(player);
-            player.closeContainer();
+            closed.run();
         }));
-        form.closedOrInvalidResultHandler(() -> whileOpen(player, menu, player::closeContainer));
+        form.closedOrInvalidResultHandler(() -> whileOpen(player, menu, closed));
         GeyserApi.api().sendForm(player.getUUID(), form);
     }
 

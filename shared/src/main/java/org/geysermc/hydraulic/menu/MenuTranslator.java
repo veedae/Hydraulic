@@ -24,6 +24,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.hydraulic.HydraulicImpl;
+import org.geysermc.hydraulic.api.SettingsMenu;
 import org.geysermc.hydraulic.compat.MenuCompat;
 import org.geysermc.hydraulic.menu.screen.MenuScreen;
 import org.geysermc.hydraulic.menu.screen.MenuScreens;
@@ -57,6 +58,8 @@ public final class MenuTranslator {
     private MenuLayout layout;
     private int page;
     private int[] values;
+    private ClientboundOpenScreenPacket openPacket;
+    private boolean showsSettings;
 
     // The translated packet being passed on, which shouldn't be translated again
     private Packet<?> forwarded;
@@ -140,11 +143,13 @@ public final class MenuTranslator {
             this.compat = HydraulicImpl.instance().compat().menu(id);
             this.layout = this.layout(menu, id);
             this.page = 0;
+            this.showsSettings = false;
             this.values = new int[((AbstractContainerMenuAccessor) menu).hydraulic$dataSlots().size()];
             type = CHESTS.get(this.layout.rows() - 1);
         }
 
-        this.player.connection.send(new ClientboundOpenScreenPacket(menu.containerId, type, this.title));
+        this.openPacket = new ClientboundOpenScreenPacket(menu.containerId, type, this.title);
+        this.player.connection.send(this.openPacket);
         this.title = Component.empty();
     }
 
@@ -155,6 +160,9 @@ public final class MenuTranslator {
     private MenuLayout layout(@NotNull AbstractContainerMenu menu, @NotNull Identifier id) {
         List<MenuLayout.SlotInfo> slots = MenuLayout.slots(menu);
         List<MenuCell> extras = MenuLayout.extras(menu, this.compat);
+        if (menu instanceof SettingsMenu settingsMenu && !settingsMenu.settings(this.player).isEmpty()) {
+            extras.addFirst(new MenuCell.Settings());
+        }
         if (MenuScreens.isUnknown(id)) {
             HydraulicImpl.instance().compat().learnScreen(id, ScreenLayout.of(menu));
         }
@@ -235,6 +243,7 @@ public final class MenuTranslator {
             case MenuCell.Slot(int index) -> menuItems.get(index);
             case MenuCell.InventorySlot(int slot) -> this.player.getInventory().getItem(slot);
             case MenuCell.Button(MenuCompat.Button button) -> MenuItems.button(button);
+            case MenuCell.Settings ignored -> MenuItems.settings();
             case MenuCell.TurnPage(int page) -> MenuItems.turnPage(page);
             case MenuCell.Display.INFO -> MenuItems.info(this.values, this.compat.info());
             case MenuCell.Display.FILLER -> MenuItems.filler();
@@ -261,6 +270,10 @@ public final class MenuTranslator {
                 this.player.connection.handleContainerButtonClick(new ServerboundContainerButtonClickPacket(packet.containerId(), button.id()));
                 this.refresh();
             }
+            case MenuCell.Settings ignored -> {
+                this.showsSettings = true;
+                MenuForm.showSettings(this.player, this.menu, Component.literal("Settings"), (SettingsMenu) this.menu, this::closedSettings);
+            }
             case MenuCell.TurnPage(int page) -> {
                 this.page = page;
                 this.refresh();
@@ -269,6 +282,21 @@ public final class MenuTranslator {
             case MenuCell.Display ignored -> this.refresh();
         }
         return true;
+    }
+
+    /**
+     * Handles the player's chest being closed.
+     *
+     * @return whether the menu stays open, because the chest only made place for the form with its settings
+     */
+    public boolean close() {
+        return this.menu != null && this.showsSettings;
+    }
+
+    private void closedSettings() {
+        this.showsSettings = false;
+        this.forward(this.openPacket);
+        this.refresh();
     }
 
     private void clickSlot(@NotNull ServerboundContainerClickPacket packet, int index) {

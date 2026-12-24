@@ -35,6 +35,11 @@ final class MenuItems {
     }
 
     @NotNull
+    static ItemStack settings() {
+        return named(Items.COMPARATOR, Component.literal("Settings"));
+    }
+
+    @NotNull
     static ItemStack turnPage(int page) {
         return named(Items.ARROW, Component.literal("Page " + (page + 1)));
     }

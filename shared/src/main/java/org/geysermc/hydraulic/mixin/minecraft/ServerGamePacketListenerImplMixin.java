@@ -2,6 +2,7 @@ package org.geysermc.hydraulic.mixin.minecraft;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -30,6 +31,17 @@ public abstract class ServerGamePacketListenerImplMixin {
     )
     private void hydraulic$clickMenu(ServerboundContainerClickPacket packet, CallbackInfo ci) {
         if (((MenuTranslatorHolder) this.player).hydraulic$menuTranslator().click(packet)) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(
+            method = "handleContainerClose",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;doCloseContainer()V"),
+            cancellable = true
+    )
+    private void hydraulic$closeMenu(ServerboundContainerClosePacket packet, CallbackInfo ci) {
+        if (((MenuTranslatorHolder) this.player).hydraulic$menuTranslator().close()) {
             ci.cancel();
         }
     }

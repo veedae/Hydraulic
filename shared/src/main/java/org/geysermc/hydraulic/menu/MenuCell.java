@@ -1,5 +1,7 @@
 package org.geysermc.hydraulic.menu;
 
+import org.geysermc.hydraulic.api.SettingsMenu;
+
 import org.geysermc.hydraulic.compat.MenuCompat;
 
 /**
@@ -28,6 +30,12 @@ public sealed interface MenuCell {
      * @param button the button
      */
     record Button(MenuCompat.Button button) implements MenuCell {
+    }
+
+    /**
+     * A button that shows the settings of a {@link SettingsMenu} that also has slots.
+     */
+    record Settings() implements MenuCell {
     }
 
     /**
