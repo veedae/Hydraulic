@@ -57,6 +57,9 @@ dependencies {
     compileOnly(libs.geckolib) {
         isTransitive = false
     }
+    compileOnly(libs.waystones) {
+        isTransitive = false
+    }
 
     // Only here to suppress "unknown enum constant EnvType.CLIENT" warnings.
     compileOnly(libs.fabric.loader)

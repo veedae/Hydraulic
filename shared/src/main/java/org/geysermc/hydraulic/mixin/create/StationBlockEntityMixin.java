@@ -3,8 +3,8 @@ package org.geysermc.hydraulic.mixin.create;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.BlockHitResult;
-import org.geysermc.hydraulic.api.BlockSetting;
 import org.geysermc.hydraulic.api.BlockSettings;
+import org.geysermc.hydraulic.api.Setting;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -62,10 +62,10 @@ public abstract class StationBlockEntityMixin implements BlockSettings {
 
     @Override
     @NotNull
-    public List<BlockSetting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit) {
+    public List<Setting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit) {
         if (this.isAssembling()) {
             List<Component> options = List.of(Component.literal("Keep building"), Component.literal("Assemble"), Component.literal("Stop building"));
-            return List.of(BlockSetting.choice(Component.literal("Train"), options, 0, option -> {
+            return List.of(Setting.choice(Component.literal("Train"), options, 0, option -> {
                 if (option == 1) {
                     this.hydraulic$assemble(player);
                 } else {
@@ -79,8 +79,8 @@ public abstract class StationBlockEntityMixin implements BlockSettings {
         }
         List<Component> options = List.of(Component.literal("Leave as it is"), Component.literal("Build or take apart"));
         return List.of(
-                BlockSetting.text(Component.literal("Name"), this.hydraulic$station.hydraulic$getName(), this::updateName),
-                BlockSetting.choice(Component.literal("Train"), options, 0, option -> this.enterAssemblyMode(player))
+                Setting.text(Component.literal("Name"), this.hydraulic$station.hydraulic$getName(), this::updateName),
+                Setting.choice(Component.literal("Train"), options, 0, option -> this.enterAssemblyMode(player))
         );
     }
 

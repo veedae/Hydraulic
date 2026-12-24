@@ -23,7 +23,9 @@
     "create.StationBlockEntityMixin",
     "create.ThresholdSwitchBlockEntityMixin",
     "create.TransportedItemStackAccessor",
-    "geckolib.AnimationTestMixin"
+    "geckolib.AnimationTestMixin",
+    "waystones.WaystoneEditMenuMixin",
+    "waystones.WaystoneSelectionMenuMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -4,8 +4,8 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.BlockHitResult;
-import org.geysermc.hydraulic.api.BlockSetting;
 import org.geysermc.hydraulic.api.BlockSettings;
+import org.geysermc.hydraulic.api.Setting;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -42,14 +42,14 @@ public abstract class ThresholdSwitchBlockEntityMixin implements BlockSettings {
 
     @Override
     @NotNull
-    public List<BlockSetting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit) {
+    public List<Setting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit) {
         int min = Math.min(this.getMinLevel(), this.offWhenBelow);
         int max = Math.max(this.getMaxLevel(), this.onWhenAbove);
         List<Component> options = List.of(CommonComponents.GUI_NO, CommonComponents.GUI_YES);
         return List.of(
-                BlockSetting.number(Component.literal("On when above"), min + 1, max, this.onWhenAbove, this::hydraulic$setOn),
-                BlockSetting.number(Component.literal("Off when below"), min, max - 1, this.offWhenBelow, this::hydraulic$setOff),
-                BlockSetting.choice(Component.literal("Inverted"), options, this.isInverted() ? 1 : 0, value -> this.setInverted(value == 1))
+                Setting.number(Component.literal("On when above"), min + 1, max, this.onWhenAbove, this::hydraulic$setOn),
+                Setting.number(Component.literal("Off when below"), min, max - 1, this.offWhenBelow, this::hydraulic$setOff),
+                Setting.choice(Component.literal("Inverted"), options, this.isInverted() ? 1 : 0, value -> this.setInverted(value == 1))
         );
     }
 

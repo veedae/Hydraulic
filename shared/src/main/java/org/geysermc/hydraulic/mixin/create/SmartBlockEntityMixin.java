@@ -2,8 +2,8 @@ package org.geysermc.hydraulic.mixin.create;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.BlockHitResult;
-import org.geysermc.hydraulic.api.BlockSetting;
 import org.geysermc.hydraulic.api.BlockSettings;
+import org.geysermc.hydraulic.api.Setting;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -26,7 +26,7 @@ public abstract class SmartBlockEntityMixin implements BlockSettings {
 
     @Override
     @NotNull
-    public List<BlockSetting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit) {
+    public List<Setting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit) {
         return this.getAllBehaviours().stream()
                 .filter(BlockSettings.class::isInstance)
                 .flatMap(behaviour -> ((BlockSettings) behaviour).blockSettings(player, hit).stream())

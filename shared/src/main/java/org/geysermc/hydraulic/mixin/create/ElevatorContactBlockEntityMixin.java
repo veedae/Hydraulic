@@ -3,8 +3,8 @@ package org.geysermc.hydraulic.mixin.create;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.BlockHitResult;
-import org.geysermc.hydraulic.api.BlockSetting;
 import org.geysermc.hydraulic.api.BlockSettings;
+import org.geysermc.hydraulic.api.Setting;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -31,10 +31,10 @@ public abstract class ElevatorContactBlockEntityMixin implements BlockSettings {
 
     @Override
     @NotNull
-    public List<BlockSetting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit) {
+    public List<Setting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit) {
         return List.of(
-                BlockSetting.text(Component.literal("Floor"), this.shortName, name -> this.updateName(name, this.longName)),
-                BlockSetting.text(Component.literal("Description"), this.longName, name -> this.updateName(this.shortName, name))
+                Setting.text(Component.literal("Floor"), this.shortName, name -> this.updateName(name, this.longName)),
+                Setting.text(Component.literal("Description"), this.longName, name -> this.updateName(this.shortName, name))
         );
     }
 }

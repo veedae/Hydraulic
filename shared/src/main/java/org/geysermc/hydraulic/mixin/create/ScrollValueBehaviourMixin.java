@@ -3,8 +3,8 @@ package org.geysermc.hydraulic.mixin.create;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.BlockHitResult;
-import org.geysermc.hydraulic.api.BlockSetting;
 import org.geysermc.hydraulic.api.BlockSettings;
+import org.geysermc.hydraulic.api.Setting;
 import org.geysermc.hydraulic.util.FormatUtil;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,14 +37,14 @@ public abstract class ScrollValueBehaviourMixin implements BlockSettings {
 
     @Override
     @NotNull
-    public List<BlockSetting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit) {
+    public List<Setting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit) {
         if (this instanceof ScrollOptionBehaviourAccessor behaviour) {
             List<Component> options = Arrays.stream(behaviour.hydraulic$getOptions())
                     .<Component>map(option -> Component.literal(FormatUtil.readableName(option.name())))
                     .toList();
-            return List.of(BlockSetting.choice(Component.literal("Mode"), options, this.getValue(), this::setValue));
+            return List.of(Setting.choice(Component.literal("Mode"), options, this.getValue(), this::setValue));
         }
-        return List.of(BlockSetting.number(Component.literal("Value"), this.min, this.max, this.getValue(), this::hydraulic$change));
+        return List.of(Setting.number(Component.literal("Value"), this.min, this.max, this.getValue(), this::hydraulic$change));
     }
 
     @Unique

@@ -146,6 +146,14 @@ entity implements [`BlockSettings`](../shared/src/main/java/org/geysermc/hydraul
 get a form with them when they use the block while sneaking, without holding an item. Hydraulic does this for Create's
 machines, whose filters are chosen from the player's inventory.
 
+## Menus without slots
+
+Some menus are only a list to choose from, like the waystones a player can teleport to. If the menu implements
+[`ChoiceMenu`](../shared/src/main/java/org/geysermc/hydraulic/api/ChoiceMenu.java), Bedrock players get a form with a button
+for each choice. If it is a list of settings instead, like the name of a waystone, it can implement
+[`SettingsMenu`](../shared/src/main/java/org/geysermc/hydraulic/api/SettingsMenu.java). Hydraulic does both for
+[Waystones](../shared/src/main/java/org/geysermc/hydraulic/mixin/waystones).
+
 ## Testing
 
 `./gradlew :fabric:runServer` starts a server with the test mod, whose compat folder is in `test/src/main/resources/hydraulic`.

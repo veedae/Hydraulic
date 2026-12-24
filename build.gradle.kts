@@ -51,6 +51,13 @@ allprojects {
             }
         }
 
+        // Waystones
+        maven("https://maven.twelveiterations.com/repository/maven-public/") {
+            content {
+                includeGroup("net.blay09.mods")
+            }
+        }
+
         // Modrinth
         exclusiveContent {
             forRepository {

@@ -10,8 +10,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
-import org.geysermc.hydraulic.api.BlockSetting;
 import org.geysermc.hydraulic.api.BlockSettings;
+import org.geysermc.hydraulic.api.Setting;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -51,7 +51,7 @@ public abstract class DisplayLinkBlockEntityMixin extends BlockEntity implements
 
     @Override
     @NotNull
-    public List<BlockSetting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit) {
+    public List<Setting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit) {
         List<DisplaySourceInvoker> sources = DisplaySourceInvoker.hydraulic$getAll(player.level(), this.getSourcePosition()).stream()
                 .map(DisplaySourceInvoker.class::cast)
                 .toList();
@@ -69,17 +69,17 @@ public abstract class DisplayLinkBlockEntityMixin extends BlockEntity implements
         }
 
         return List.of(
-                BlockSetting.choice(
+                Setting.choice(
                         Component.translatable("create.display_link.information_type"),
                         sources.stream().map(DisplaySourceInvoker::hydraulic$getName).toList(),
                         ids.indexOf(id),
                         source -> this.hydraulic$changeSource("Id", ids.get(source))
                 ),
-                BlockSetting.number(Component.translatable("create.display_link.display_on"), 1, MAX_LINES, this.targetLine + 1, line -> {
+                Setting.number(Component.translatable("create.display_link.display_on"), 1, MAX_LINES, this.targetLine + 1, line -> {
                     this.targetLine = line - 1;
                     this.updateGatheredData();
                 }),
-                BlockSetting.text(
+                Setting.text(
                         Component.translatable("create.display_source.label"),
                         this.getSourceConfig().getStringOr("Label", ""),
                         label -> this.hydraulic$changeSource("Label", label)

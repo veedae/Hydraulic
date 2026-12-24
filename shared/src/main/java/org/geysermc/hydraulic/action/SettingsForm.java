@@ -6,17 +6,18 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import org.geysermc.cumulus.form.CustomForm;
+import org.geysermc.cumulus.response.CustomFormResponse;
 import org.geysermc.geyser.api.GeyserApi;
-import org.geysermc.hydraulic.api.BlockSetting;
 import org.geysermc.hydraulic.api.BlockSettings;
+import org.geysermc.hydraulic.api.Setting;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
 /**
- * Lets Bedrock players change the {@link BlockSettings} of a block.
+ * Lets Bedrock players change settings, such as the {@link BlockSettings} of a block.
  */
-public final class BlockSettingsForm {
+public final class SettingsForm {
     // More steps than this can't be chosen on a slider
     private static final int MAX_SLIDER_STEPS = 512;
 
@@ -32,22 +33,15 @@ public final class BlockSettingsForm {
         if (!(block instanceof BlockSettings holder) || !player.mayBuild() || !GeyserApi.api().isBedrockPlayer(player.getUUID())) {
             return false;
         }
-        List<BlockSetting> settings = holder.blockSettings(player, hit);
+        List<Setting> settings = holder.blockSettings(player, hit);
         if (settings.isEmpty()) {
             return false;
         }
 
-        CustomForm.Builder form = CustomForm.builder().title(block.getBlockState().getBlock().getName().getString());
-        settings.forEach(setting -> addSetting(form, setting));
+        CustomForm.Builder form = create(block.getBlockState().getBlock().getName(), settings);
         form.validResultHandler(response -> player.level().getServer().execute(() -> {
             if (!block.isRemoved() && player.isWithinBlockInteractionRange(block.getBlockPos(), 1)) {
-                for (int i = 0; i < settings.size(); i++) {
-                    BlockSetting setting = settings.get(i);
-                    String answer = response.get(i).getAsString();
-                    if (!answer.equals(setting.value())) {
-                        setting.change().accept(answer);
-                    }
-                }
+                change(settings, response);
                 block.setChanged();
                 player.level().sendBlockUpdated(block.getBlockPos(), block.getBlockState(), block.getBlockState(), Block.UPDATE_CLIENTS);
             }
@@ -55,7 +49,37 @@ public final class BlockSettingsForm {
         return GeyserApi.api().sendForm(player.getUUID(), form);
     }
 
-    private static void addSetting(CustomForm.Builder form, BlockSetting setting) {
+    /**
+     * Creates a form with some settings.
+     *
+     * @param title the title of the form
+     * @param settings the settings
+     * @return the form
+     */
+    @NotNull
+    public static CustomForm.Builder create(@NotNull Component title, @NotNull List<Setting> settings) {
+        CustomForm.Builder form = CustomForm.builder().title(title.getString());
+        settings.forEach(setting -> addSetting(form, setting));
+        return form;
+    }
+
+    /**
+     * Changes the settings that a player gave another value.
+     *
+     * @param settings the settings in the form
+     * @param response the values the player chose
+     */
+    public static void change(@NotNull List<Setting> settings, @NotNull CustomFormResponse response) {
+        for (int i = 0; i < settings.size(); i++) {
+            Setting setting = settings.get(i);
+            String answer = response.get(i).getAsString();
+            if (!answer.equals(setting.value())) {
+                setting.change().accept(answer);
+            }
+        }
+    }
+
+    private static void addSetting(CustomForm.Builder form, Setting setting) {
         String name = setting.name().getString();
         if (!setting.options().isEmpty()) {
             form.dropdown(name, setting.options().stream().map(Component::getString).toList(), Integer.parseInt(setting.value()));

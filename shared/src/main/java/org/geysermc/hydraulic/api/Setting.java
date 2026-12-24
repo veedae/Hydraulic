@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 /**
- * A setting of a block. It is a text if it has neither options nor a range.
+ * A setting of a block or a menu. It is a text if it has neither options nor a range.
  *
  * @param name the name of the setting
  * @param options the names of the values to choose from
@@ -17,7 +17,7 @@ import java.util.function.IntConsumer;
  * @param value the value now
  * @param change called with the new value when a player changes it
  */
-public record BlockSetting(
+public record Setting(
         @NotNull Component name,
         @NotNull List<Component> options,
         int min,
@@ -29,7 +29,7 @@ public record BlockSetting(
      * Creates a setting that is a number.
      */
     @NotNull
-    public static BlockSetting number(@NotNull Component name, int min, int max, int value, @NotNull IntConsumer change) {
+    public static Setting number(@NotNull Component name, int min, int max, int value, @NotNull IntConsumer change) {
         return number(name, List.of(), min, max, value, change);
     }
 
@@ -37,7 +37,7 @@ public record BlockSetting(
      * Creates a setting that is one of some options. Its value is the index of the option.
      */
     @NotNull
-    public static BlockSetting choice(@NotNull Component name, @NotNull List<Component> options, int value, @NotNull IntConsumer change) {
+    public static Setting choice(@NotNull Component name, @NotNull List<Component> options, int value, @NotNull IntConsumer change) {
         return number(name, options, 0, options.size() - 1, value, change);
     }
 
@@ -45,12 +45,12 @@ public record BlockSetting(
      * Creates a setting that is a text.
      */
     @NotNull
-    public static BlockSetting text(@NotNull Component name, @NotNull String value, @NotNull Consumer<String> change) {
-        return new BlockSetting(name, List.of(), 0, 0, value, change);
+    public static Setting text(@NotNull Component name, @NotNull String value, @NotNull Consumer<String> change) {
+        return new Setting(name, List.of(), 0, 0, value, change);
     }
 
-    private static BlockSetting number(Component name, List<Component> options, int min, int max, int value, IntConsumer change) {
-        return new BlockSetting(name, options, min, max, Integer.toString(value), answer -> {
+    private static Setting number(Component name, List<Component> options, int min, int max, int value, IntConsumer change) {
+        return new Setting(name, options, min, max, Integer.toString(value), answer -> {
             try {
                 int number = (int) Double.parseDouble(answer);
                 if (number != value && number >= min && number <= max) {

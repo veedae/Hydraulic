@@ -129,6 +129,11 @@ public final class MenuTranslator {
             return;
         }
 
+        if (MenuForm.show(this.player, menu, this.title)) {
+            this.title = Component.empty();
+            return;
+        }
+
         MenuType<?> type = vanillaType(menu);
         if (type == null) {
             this.menu = menu;

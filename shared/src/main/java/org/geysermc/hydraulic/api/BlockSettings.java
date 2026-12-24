@@ -21,5 +21,5 @@ public interface BlockSettings {
      * @return the settings, empty if there are none
      */
     @NotNull
-    List<BlockSetting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit);
+    List<Setting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit);
 }

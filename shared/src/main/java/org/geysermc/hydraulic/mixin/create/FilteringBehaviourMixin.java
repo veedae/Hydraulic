@@ -8,8 +8,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
-import org.geysermc.hydraulic.api.BlockSetting;
 import org.geysermc.hydraulic.api.BlockSettings;
+import org.geysermc.hydraulic.api.Setting;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -36,7 +36,7 @@ public abstract class FilteringBehaviourMixin implements BlockSettings {
 
     @Override
     @NotNull
-    public List<BlockSetting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit) {
+    public List<Setting> blockSettings(@NotNull ServerPlayer player, @NotNull BlockHitResult hit) {
         Inventory inventory = player.getInventory();
         List<Integer> slots = new ArrayList<>();
         List<Component> items = new ArrayList<>();
@@ -54,7 +54,7 @@ public abstract class FilteringBehaviourMixin implements BlockSettings {
                 items.add(inventory.getItem(slot).getHoverName());
             }
         }
-        return List.of(BlockSetting.choice(Component.literal("Filter"), items, 0, item -> this.hydraulic$useItem(player, slots.get(item), hit)));
+        return List.of(Setting.choice(Component.literal("Filter"), items, 0, item -> this.hydraulic$useItem(player, slots.get(item), hit)));
     }
 
     @Unique
