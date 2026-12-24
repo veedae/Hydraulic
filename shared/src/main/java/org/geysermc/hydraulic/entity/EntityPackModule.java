@@ -2,6 +2,7 @@ package org.geysermc.hydraulic.entity;
 
 import com.google.auto.service.AutoService;
 import net.kyori.adventure.key.Key;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import org.geysermc.conduit.ConduitContext;
 import org.geysermc.geyser.api.entity.custom.CustomEntityDefinition;
@@ -38,6 +39,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URLClassLoader;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -72,6 +74,11 @@ public class EntityPackModule extends TexturePackModule<EntityPackModule> {
     }
 
     private void preProcess(@NotNull PackPreProcessContext<EntityPackModule> context) {
+        // Reading the code of a mod is slow, and most mods don't add entities
+        if (!hasEntities(context.mod())) {
+            return;
+        }
+
         ConduitContext conduit = context.modCode();
         if (conduit == null) {
             return;
@@ -96,6 +103,16 @@ public class EntityPackModule extends TexturePackModule<EntityPackModule> {
         scanner.entityClasses().forEach(CustomEntityTypes::remember);
 
         this.geckoLib.preProcess(context.mod().id(), scanner.geckoLibEntities(), context.logger());
+    }
+
+    /**
+     * Checks if there are entities in one of the namespaces that a mod has assets for.
+     */
+    private static boolean hasEntities(ModInfo mod) {
+        return BuiltInRegistries.ENTITY_TYPE.keySet().stream()
+                .map(Identifier::getNamespace).distinct()
+                .filter(namespace -> !namespace.equals(Identifier.DEFAULT_NAMESPACE))
+                .anyMatch(namespace -> mod.roots().stream().anyMatch(root -> Files.isDirectory(root.resolve("assets").resolve(namespace))));
     }
 
     private void postProcess(@NotNull PackPostProcessContext<EntityPackModule> context) {

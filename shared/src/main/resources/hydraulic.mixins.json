@@ -10,6 +10,7 @@
     "minecraft.ServerGamePacketListenerImplMixin",
     "minecraft.ServerPlayerMixin",
     "minecraft.ServerWatchdogMixin",
+    "conduit.CallScannerMixin",
     "converter.ModelConverterMixin",
     "converter.VanillaPackProviderMixin",
     "creative.BlockStateSerializerMixin",
