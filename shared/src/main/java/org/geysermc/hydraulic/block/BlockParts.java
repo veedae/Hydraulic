@@ -16,13 +16,16 @@ import org.geysermc.pack.converter.util.LogListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.ResourcePack;
+import team.unnamed.creative.blockstate.Condition;
 import team.unnamed.creative.blockstate.MultiVariant;
+import team.unnamed.creative.blockstate.Selector;
 import team.unnamed.creative.blockstate.Variant;
 import team.unnamed.creative.item.Item;
 import team.unnamed.creative.item.ReferenceItemModel;
 import team.unnamed.creative.model.Element;
 import team.unnamed.creative.model.Model;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,21 +55,38 @@ public final class BlockParts {
      */
     public void add() {
         for (team.unnamed.creative.blockstate.BlockState blockState : List.copyOf(this.pack.blockStates())) {
-            // Only blocks with a block entity can have parts that are drawn by code
             Identifier id = HydraulicKey.of(blockState.key()).identifier();
             Block block = BuiltInRegistries.BLOCK.getValue(id);
-            if (!(block instanceof EntityBlock) || blockState.variants().isEmpty()) {
-                continue;
-            }
-
             List<PartCompat> parts = this.compat.parts(id);
-            Model item = this.itemModel(blockState.key());
             if (!parts.isEmpty()) {
-                this.replaceVariants(blockState, (states, variant) -> this.withParts(block, states, variant, parts));
-            } else if (item != null) {
-                List<Element> known = this.elements(blockState);
-                this.replaceVariants(blockState, (states, variant) -> this.withItem(block, states, variant, item, known));
+                this.addParts(block, blockState, parts);
+            } else if (block instanceof EntityBlock) {
+                // Only blocks with a block entity can have parts that are drawn by code
+                this.addItem(block, blockState);
             }
+        }
+    }
+
+    private void addParts(Block block, team.unnamed.creative.blockstate.BlockState blockState, List<PartCompat> parts) {
+        if (blockState.multipart().isEmpty()) {
+            this.replaceVariants(blockState, (states, variant) -> this.withParts(block, states, variant, parts));
+            return;
+        }
+
+        List<Selector> selectors = new ArrayList<>(blockState.multipart());
+        for (PartCompat part : parts) {
+            Model base = Model.model().key(Key.key(part.model().toString())).build();
+            List<Condition> conditions = part.when().entrySet().stream().<Condition>map(entry -> Condition.match(entry.getKey(), entry.getValue())).toList();
+            selectors.add(Selector.of(Condition.and(conditions), MultiVariant.of(Variant.builder().model(this.merge(block, base, List.of(part))).build())));
+        }
+        this.pack.blockState(team.unnamed.creative.blockstate.BlockState.of(blockState.key(), selectors));
+    }
+
+    private void addItem(Block block, team.unnamed.creative.blockstate.BlockState blockState) {
+        Model item = this.itemModel(blockState.key());
+        if (item != null && !blockState.variants().isEmpty()) {
+            List<Element> known = this.elements(blockState);
+            this.replaceVariants(blockState, (states, variant) -> this.withItem(block, states, variant, item, known));
         }
     }
 

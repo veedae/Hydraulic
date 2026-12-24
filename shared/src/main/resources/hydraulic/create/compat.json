@@ -28,6 +28,26 @@
       { "model": "create:block/belt/pulley", "z": 90, "when": { "part": "!middle", "slope": "!sideways", "casing": "false" } },
       { "model": "create:block/belt/pulley", "when": { "part": "!middle", "slope": "sideways", "casing": "false" } }
     ],
+    "create:fluid_pipe": [
+      { "model": "create:block/fluid_pipe/rim_connector/north", "when": { "north": "true" } },
+      { "model": "create:block/fluid_pipe/rim_connector/south", "when": { "south": "true" } },
+      { "model": "create:block/fluid_pipe/rim_connector/east", "when": { "east": "true" } },
+      { "model": "create:block/fluid_pipe/rim_connector/west", "when": { "west": "true" } },
+      { "model": "create:block/fluid_pipe/rim_connector/up", "when": { "up": "true" } },
+      { "model": "create:block/fluid_pipe/rim_connector/down", "when": { "down": "true" } },
+      { "model": "create:block/fluid_pipe/casing", "when": { "north": "true", "south": "true", "east": "true" } },
+      { "model": "create:block/fluid_pipe/casing", "when": { "north": "true", "south": "true", "west": "true" } },
+      { "model": "create:block/fluid_pipe/casing", "when": { "east": "true", "west": "true", "north": "true" } },
+      { "model": "create:block/fluid_pipe/casing", "when": { "east": "true", "west": "true", "south": "true" } },
+      { "model": "create:block/fluid_pipe/casing", "when": { "north": "true", "south": "true", "up": "true" } },
+      { "model": "create:block/fluid_pipe/casing", "when": { "north": "true", "south": "true", "down": "true" } },
+      { "model": "create:block/fluid_pipe/casing", "when": { "up": "true", "down": "true", "north": "true" } },
+      { "model": "create:block/fluid_pipe/casing", "when": { "up": "true", "down": "true", "south": "true" } },
+      { "model": "create:block/fluid_pipe/casing", "when": { "east": "true", "west": "true", "up": "true" } },
+      { "model": "create:block/fluid_pipe/casing", "when": { "east": "true", "west": "true", "down": "true" } },
+      { "model": "create:block/fluid_pipe/casing", "when": { "up": "true", "down": "true", "east": "true" } },
+      { "model": "create:block/fluid_pipe/casing", "when": { "up": "true", "down": "true", "west": "true" } }
+    ],
     "create:water_wheel": [
       { "model": "create:block/water_wheel/wheel" }
     ],
