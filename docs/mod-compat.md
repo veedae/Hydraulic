@@ -152,7 +152,8 @@ Some menus are only a list to choose from, like the waystones a player can telep
 [`ChoiceMenu`](../shared/src/main/java/org/geysermc/hydraulic/api/ChoiceMenu.java), Bedrock players get a form with a button
 for each choice. If it is a list of settings instead, like the name of a waystone, it can implement
 [`SettingsMenu`](../shared/src/main/java/org/geysermc/hydraulic/api/SettingsMenu.java). Hydraulic does both for
-[Waystones](../shared/src/main/java/org/geysermc/hydraulic/mixin/waystones).
+[Waystones](../shared/src/main/java/org/geysermc/hydraulic/mixin/waystones). Create's stock keeper is a `SettingsMenu`
+too, which places the order in `submit`.
 
 ## Testing
 
