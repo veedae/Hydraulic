@@ -49,6 +49,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -153,13 +154,17 @@ public class PackManager {
                 AssetConverters.MODEL
         ));
 
+        Set<Class<? extends Event>> events = new HashSet<>();
         for (PackModule<?> module : ServiceLoader.load(PackModule.class)) {
             this.modules.add(module);
 
             GeyserApi.api().eventBus().register(this.hydraulic, module);
-            module.eventListeners().forEach((eventClass, listeners) -> {
-                GeyserApi.api().eventBus().subscribe(this.hydraulic, eventClass, this::callEvents);
-            });
+            // Every call reaches all modules, so an event that more than one listens to is only subscribed to once
+            for (Class<? extends Event> eventClass : module.eventListeners().keySet()) {
+                if (events.add(eventClass)) {
+                    GeyserApi.api().eventBus().subscribe(this.hydraulic, eventClass, this::callEvents);
+                }
+            }
 
             for (ModInfo mod : mods) {
                 if (shouldIgnoreMod(mod)) {

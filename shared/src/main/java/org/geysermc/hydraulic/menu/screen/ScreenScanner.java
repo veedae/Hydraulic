@@ -9,25 +9,21 @@ import org.geysermc.conduit.Value;
 import org.geysermc.conduit.VirtualMachine;
 import org.geysermc.conduit.VirtualMachineFactory;
 import org.geysermc.conduit.asm.ClassInfo;
-import org.geysermc.conduit.asm.ClassScanner;
 import org.geysermc.hydraulic.entity.runtime.ValueEvaluator;
 import org.geysermc.hydraulic.entity.runtime.ValueEvaluator.ClientObject;
+import org.geysermc.hydraulic.util.ModClasses;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
+import java.lang.classfile.constantpool.ClassEntry;
 import java.lang.constant.ClassDesc;
 import java.lang.reflect.AccessFlag;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 
 /**
  * Finds what the menu screens of a mod draw behind their slots, by reading the mod's client code.
@@ -55,10 +51,8 @@ public final class ScreenScanner {
         this.logger = logger;
         this.vm = VirtualMachineFactory.create(context).await();
 
-        List<ClassInfo> classes = ClassScanner.scanAll(context.classLoader());
-        Function<String, ClassInfo> lookup = ClassScanner.index(classes);
-        for (ClassInfo type : classes) {
-            ClassDesc menu = isMenuScreen(type, lookup) ? this.menu(type.name()) : null;
+        for (ClassInfo type : ModClasses.list(context)) {
+            ClassDesc menu = this.isMenuScreen(type) ? this.menu(type.name()) : null;
             if (menu != null) {
                 this.screens.putIfAbsent(menu, type.name());
             }
@@ -66,15 +60,15 @@ public final class ScreenScanner {
     }
 
     /**
-     * Checks whether a class extends one of vanilla's screens for menus. Those only exist on the client, so the lookup
-     * ends there.
+     * Checks whether a class extends one of vanilla's screens for menus.
      */
-    private static boolean isMenuScreen(@NotNull ClassInfo type, @NotNull Function<String, ClassInfo> lookup) {
-        ClassInfo last = type;
-        while (last.superName() != null && lookup.apply(last.superName()) != null) {
-            last = lookup.apply(last.superName());
+    private boolean isMenuScreen(@NotNull ClassInfo type) {
+        String superclass = type.superName();
+        while (superclass != null && !superclass.startsWith(VANILLA_SCREENS)) {
+            ClassModel code = this.read(superclass);
+            superclass = code == null ? null : code.superclass().map(ClassEntry::asInternalName).orElse(null);
         }
-        return last.superName() != null && last.superName().startsWith(VANILLA_SCREENS);
+        return superclass != null;
     }
 
     /**
@@ -100,11 +94,7 @@ public final class ScreenScanner {
 
     @Nullable
     private ClassModel read(@NotNull String className) {
-        try (InputStream code = this.context.classLoader().getResourceAsStream(className + ".class")) {
-            return code == null ? null : ClassFile.of().parse(code.readAllBytes());
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ModClasses.read(this.context, className);
     }
 
     /**

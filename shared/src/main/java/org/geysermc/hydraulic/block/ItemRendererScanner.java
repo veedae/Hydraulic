@@ -2,13 +2,9 @@ package org.geysermc.hydraulic.block;
 
 import org.geysermc.conduit.ConduitContext;
 import org.geysermc.conduit.asm.ClassInfo;
-import org.geysermc.conduit.asm.ClassScanner;
+import org.geysermc.hydraulic.util.ModClasses;
 import org.jetbrains.annotations.NotNull;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.constantpool.ClassEntry;
 import java.lang.constant.ClassDesc;
@@ -42,9 +38,9 @@ final class ItemRendererScanner {
     @NotNull
     static Set<String> scan(@NotNull ConduitContext code) {
         Set<String> blockEntities = new HashSet<>();
-        for (ClassInfo type : ClassScanner.scanAll(code.classLoader())) {
-            ClassModel renderer = read(code, type.name());
-            if (!drawsItems(renderer)) {
+        for (ClassInfo type : ModClasses.list(code)) {
+            ClassModel renderer = ModClasses.read(code, type.name());
+            if (renderer == null || !drawsItems(renderer)) {
                 continue;
             }
             renderer.methods().stream()
@@ -63,13 +59,5 @@ final class ItemRendererScanner {
 
     private static String name(ClassDesc type) {
         return type.packageName() + "." + type.displayName();
-    }
-
-    private static ClassModel read(ConduitContext code, String className) {
-        try (InputStream type = code.classLoader().getResourceAsStream(className + ".class")) {
-            return ClassFile.of().parse(type.readAllBytes());
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }
