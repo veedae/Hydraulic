@@ -24,6 +24,8 @@ import org.geysermc.hydraulic.entity.conduit.EntityType;
 import org.geysermc.hydraulic.entity.conduit.EntityTypeBuilder;
 import org.geysermc.hydraulic.entity.conduit.LivingEntityRenderer;
 import org.geysermc.hydraulic.entity.conduit.ModelLayerLocation;
+import org.geysermc.hydraulic.entity.conduit.ModelLayerRegistration;
+import org.geysermc.hydraulic.entity.conduit.ModelLayers;
 import org.geysermc.hydraulic.entity.geckolib.GeckoLibEntity;
 import org.geysermc.hydraulic.entity.geckolib.GeckoLibScanner;
 import org.geysermc.hydraulic.entity.runtime.ClientCall;
@@ -37,10 +39,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Scans a mod's jars for its entity types, the renderers registered for them, and the model
@@ -59,18 +63,19 @@ public final class EntityScanner {
     private final ConduitContext context;
     private final Logger logger;
     private final Collection<Path> textureSources;
-    private final List<GeckoLibEntity> geckoLibEntities = new ArrayList<>();
-    private final Map<Identifier, String> entityClasses = new HashMap<>();
+    private final Collection<Identifier> entityIds;
+    private final Map<Identifier, GeckoLibEntity> geckoLibEntities = new LinkedHashMap<>();
     private List<String> assets;
 
     public EntityScanner(@NotNull ConduitContext context, @NotNull Logger logger) {
-        this(context, logger, List.of());
+        this(context, logger, List.of(), List.of());
     }
 
-    public EntityScanner(@NotNull ConduitContext context, @NotNull Logger logger, @NotNull Collection<Path> textureSources) {
+    public EntityScanner(@NotNull ConduitContext context, @NotNull Logger logger, @NotNull Collection<Path> textureSources, @NotNull Collection<Identifier> entityIds) {
         this.context = context;
         this.logger = logger;
         this.textureSources = textureSources;
+        this.entityIds = entityIds;
     }
 
     /**
@@ -83,13 +88,11 @@ public final class EntityScanner {
     @NotNull
     public List<CustomEntity> scan(@NotNull ModelLayerRegistryInfo layerInfo, @NotNull EntityRendererRegistryInfo rendererInfo) {
         this.geckoLibEntities.clear();
-        this.entityClasses.clear();
         VirtualMachine vm = VirtualMachineFactory.create(this.context).await();
         RenderStateDefaults defaults = RenderStateDefaults.of(this.context, vm);
 
         Map<String, JavaEntityModel> layers = new HashMap<>();
-        vm.intercept(layerInfo.registryClass());
-        vm.capture(layerInfo.captureChannel().get(), registration -> {
+        Consumer<ModelLayerRegistration> onLayer = registration -> {
             ModelLayerLocation location = registration.location();
             if (location == null || location.model() == null) {
                 this.logger.debug("Model layer registration could not be resolved");
@@ -120,7 +123,11 @@ public final class EntityScanner {
             this.logger.debug("Extracted {}:{} layer={} texture={}x{} parts={}",
                 model.namespace(), model.path(), model.layer(),
                 model.textureWidth(), model.textureHeight(), model.parts().size());
-        });
+        };
+        vm.intercept(layerInfo.registryClass());
+        vm.capture(layerInfo.captureChannel().get(), onLayer);
+        vm.intercept(ModelLayers.class);
+        vm.capture(ModelLayers.CAPTURE, onLayer);
 
         Map<String, Identifier> types = new HashMap<>();
         vm.intercept(EntityTypeBuilder.class);
@@ -151,29 +158,22 @@ public final class EntityScanner {
         vm.execute();
         this.logger.debug("Scan captured {} layer(s), {} entity type(s) and {} renderer(s)", layers.size(), types.size(), renderers.size());
 
-        List<CustomEntity> entities = new ArrayList<>();
+        Map<Identifier, CustomEntity> entities = new LinkedHashMap<>();
         for (Renderer renderer : renderers) {
             // One entity the scan can't follow shouldn't cost the mod its others
             try {
-                Identifier id = types.get(renderer.entityClass());
-                if (id == null) {
-                    id = renderer.id();
-                }
-
+                // Entity types can share a class
+                Identifier id = renderer.id() == null ? types.get(renderer.entityClass()) : renderer.id();
                 if (id == null) {
                     this.logger.debug("Found a renderer for {} but could not find its entity type", renderer.entityClass());
                     continue;
-                }
-
-                if (renderer.entityClass() != null) {
-                    this.entityClasses.put(id, renderer.entityClass());
                 }
 
                 ModelBinding binding = pickModelBinding(renderer.bindings(), layers);
                 if (binding == null && renderer.constructed() != null) {
                     GeckoLibEntity geckoLib = GeckoLibScanner.scan(vm, this.context, id, renderer.constructed(), this.logger);
                     if (geckoLib != null) {
-                        this.geckoLibEntities.add(geckoLib);
+                        this.geckoLibEntities.put(id, geckoLib);
                         continue;
                     }
                 }
@@ -194,7 +194,7 @@ public final class EntityScanner {
                 Summary extract = renderer.rendererClass() == null ? null : vm.summarize(renderer.rendererClass(), "extractRenderState", null);
                 int reserved = renderer.textures().size() > 1 ? 1 : 0;
                 CompiledAnimation animation = binding == null ? null : this.animation(vm, id, binding, model, extract, reserved, defaults);
-                entities.add(new CustomEntity(id, model, renderer.textures(), binding, animation, this.texture(id, renderer, extract),
+                entities.put(id, new CustomEntity(id, model, renderer.textures(), binding, animation, this.texture(id, renderer, extract),
                         animation == null || renderer.entityClass() == null ? List.of() : clientCalls(vm, renderer.entityClass()))
                 );
             } catch (RuntimeException | LinkageError e) {
@@ -202,17 +202,7 @@ public final class EntityScanner {
             }
         }
 
-        return entities;
-    }
-
-    /**
-     * Gets the class each entity type the last scan found a renderer for is made from.
-     *
-     * @return the name of each entity type's class
-     */
-    @NotNull
-    public Map<Identifier, String> entityClasses() {
-        return this.entityClasses;
+        return List.copyOf(entities.values());
     }
 
     /**
@@ -222,7 +212,7 @@ public final class EntityScanner {
      */
     @NotNull
     public List<GeckoLibEntity> geckoLibEntities() {
-        return this.geckoLibEntities;
+        return List.copyOf(this.geckoLibEntities.values());
     }
 
     @Nullable
@@ -230,7 +220,7 @@ public final class EntityScanner {
         EntityType type = registration.type() == null ? null : Conduits.as(registered(registration.type()), EntityType.class, this.context);
         String entityClass = type == null ? null : implementation(type.factory());
         Trace trace = registration.renderer().get();
-        Identifier registered = entityClass == null ? this.registeredId(registration.type()) : null;
+        Identifier registered = this.registeredId(registration.type());
         if (entityClass == null && registered == null || trace == null) {
             this.logger.debug("Renderer registration for {} could not be resolved", registration.type());
             return null;
@@ -243,8 +233,8 @@ public final class EntityScanner {
             textures = parseValidTextures((entityClass == null ? renderer : Conduits.withTypeArgument(renderer, entityClass)).getTextureLocation());
         }
 
-        List<ModelBinding> bindings = ModelBinding.of(vm, this.context, trace.returned());
-        Value.Constructed constructed = trace.returned() instanceof Value.Constructed value ? value : null;
+        Value.Constructed constructed = constructed(trace.returned());
+        List<ModelBinding> bindings = ModelBinding.of(vm, this.context, constructed);
         String rendererClass = constructed == null ? null : constructed.className();
         Summary texture = rendererClass == null ? null : vm.summarize(rendererClass, "getTextureLocation", null);
         Value textureLocation = texture == null ? null : texture.returned();
@@ -266,6 +256,15 @@ public final class EntityScanner {
 
         this.logger.debug("Renderer for {}: textures={} models={}", entityClass, textures, bindings);
         return new Renderer(entityClass, registered != null ? registered : deferredId(registration.type()), constructed, rendererClass, textures, bindings, textureLocation);
+    }
+
+    // A renderer is also constructed by calling a reference to its constructor, such as MobRenderer::new
+    @Nullable
+    private static Value.Constructed constructed(@Nullable Value renderer) {
+        if (renderer instanceof Value.InstanceCall(String _, String _, Value.Lambda reference, List<Value> args) && reference.implMethod().equals("<init>")) {
+            return new Value.Constructed(reference.implOwner(), args);
+        }
+        return renderer instanceof Value.Constructed constructed ? constructed : null;
     }
 
     @Nullable
@@ -365,20 +364,39 @@ public final class EntityScanner {
     }
 
 
-    // A type assigned outside a static initializer can't be read, but is registered by the time mods are scanned
     @Nullable
     private Identifier registeredId(@Nullable Value type) {
-        if (!(type instanceof Value.Field)) {
-            return null;
+        Value source = type;
+        while (source instanceof Value.InstanceCall(String _, String _, Value holder, List<Value> args) && args.isEmpty()) {
+            source = holder;
         }
 
+        if (source instanceof Value.Field) {
+            return this.liveId(type);
+        }
+        return source == null ? null : this.namedId(source);
+    }
+
+    // A type assigned outside a static initializer can't be read, but is registered by the time mods are scanned
+    @Nullable
+    private Identifier liveId(@NotNull Value type) {
         try {
-            return new ValueEvaluator().evaluate(type, this) instanceof net.minecraft.world.entity.EntityType<?> live
-                    ? BuiltInRegistries.ENTITY_TYPE.getResourceKey(live).map(ResourceKey::identifier).orElse(null)
+            Object live = new ValueEvaluator().evaluate(type, this);
+            return (live instanceof Supplier<?> supplier ? supplier.get() : live) instanceof net.minecraft.world.entity.EntityType<?> entityType
+                    ? BuiltInRegistries.ENTITY_TYPE.getResourceKey(entityType).map(ResourceKey::identifier).orElse(null)
                     : null;
         } catch (RuntimeException | LinkageError e) {
             return null;
         }
+    }
+
+    // However a mod registers its types, it has to give them a name
+    @Nullable
+    private Identifier namedId(@NotNull Value type) {
+        List<Identifier> named = this.entityIds.stream()
+                .filter(id -> Values.contains(type, value -> value instanceof Value.Literal(String name) && (name.equals(id.getPath()) || name.equals(id.toString()))))
+                .toList();
+        return named.size() == 1 ? named.getFirst() : null;
     }
 
     @Nullable

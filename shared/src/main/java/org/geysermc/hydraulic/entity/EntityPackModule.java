@@ -75,7 +75,8 @@ public class EntityPackModule extends TexturePackModule<EntityPackModule> {
 
     private void preProcess(@NotNull PackPreProcessContext<EntityPackModule> context) {
         // Reading the code of a mod is slow, and most mods don't add entities
-        if (!hasEntities(context.mod())) {
+        List<Identifier> entityIds = entityIds(context.mod());
+        if (entityIds.isEmpty()) {
             return;
         }
 
@@ -86,7 +87,7 @@ public class EntityPackModule extends TexturePackModule<EntityPackModule> {
 
         Set<Path> textureSources = new LinkedHashSet<>(context.mod().origin());
         textureSources.addAll(context.hydraulic().modJars());
-        EntityScanner scanner = new EntityScanner(conduit, context.logger(), textureSources);
+        EntityScanner scanner = new EntityScanner(conduit, context.logger(), textureSources, entityIds);
         List<CustomEntity> entities;
         // Closing releases the extracted nested jars
         try (URLClassLoader loader = conduit.classLoader()) {
@@ -100,19 +101,18 @@ public class EntityPackModule extends TexturePackModule<EntityPackModule> {
             context.logger().info("Found entity {} with {} texture(s): {}", entity.id(), entity.textures().size(), entity.textures());
         }
 
-        scanner.entityClasses().forEach(CustomEntityTypes::remember);
 
         this.geckoLib.preProcess(context.mod().id(), scanner.geckoLibEntities(), context.logger());
     }
 
     /**
-     * Checks if there are entities in one of the namespaces that a mod has assets for.
+     * Gets the entities in the namespaces that a mod has assets for.
      */
-    private static boolean hasEntities(ModInfo mod) {
+    private static List<Identifier> entityIds(ModInfo mod) {
         return BuiltInRegistries.ENTITY_TYPE.keySet().stream()
-                .map(Identifier::getNamespace).distinct()
-                .filter(namespace -> !namespace.equals(Identifier.DEFAULT_NAMESPACE))
-                .anyMatch(namespace -> mod.roots().stream().anyMatch(root -> Files.isDirectory(root.resolve("assets").resolve(namespace))));
+                .filter(id -> !id.getNamespace().equals(Identifier.DEFAULT_NAMESPACE))
+                .filter(id -> mod.roots().stream().anyMatch(root -> Files.isDirectory(root.resolve("assets").resolve(id.getNamespace()))))
+                .toList();
     }
 
     private void postProcess(@NotNull PackPostProcessContext<EntityPackModule> context) {
@@ -304,7 +304,7 @@ public class EntityPackModule extends TexturePackModule<EntityPackModule> {
     private void onDefineEntities(PackEventContext<GeyserDefineEntitiesEvent, EntityPackModule> context) {
         for (CustomEntity entity : this.entities.getOrDefault(context.mod().id(), List.of())) {
             context.event().register(CustomEntityDefinition.of(entity.id().toString()));
-            context.logger().debug("Registered custom entity {} (mob: {})", entity.id(), CustomEntityTypes.isMob(entity.id()));
+            context.logger().debug("Registered custom entity {}", entity.id());
         }
 
         this.geckoLib.defineEntities(context.mod().id(), context.event(), context.logger());

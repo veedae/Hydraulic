@@ -8,6 +8,7 @@ import org.geysermc.conduit.VirtualMachine;
 import org.geysermc.hydraulic.entity.JavaEntityModel;
 import org.geysermc.hydraulic.entity.conduit.Identifier;
 import org.geysermc.hydraulic.entity.conduit.ModelLayerLocation;
+import org.geysermc.hydraulic.entity.conduit.Registrations;
 import org.geysermc.hydraulic.entity.vanilla.VanillaModels;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -125,7 +126,7 @@ public record ModelBinding(@NotNull String modelClass, @NotNull String namespace
             return vanilla == null ? null : new ModelBinding(modelClass, vanilla.namespace(), vanilla.path(), vanilla.layer());
         }
 
-        ModelLayerLocation location = Conduits.as(args.getFirst(), ModelLayerLocation.class, context);
+        ModelLayerLocation location = Conduits.as(Registrations.layerLocation(args.getFirst()), ModelLayerLocation.class, context);
         Identifier model = location == null ? null : location.model();
         if (model == null || model.namespace() == null || model.path() == null || location.layer() == null) {
             return null;

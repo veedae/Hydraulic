@@ -13,6 +13,7 @@
     "minecraft.ServerPlayerMixin",
     "minecraft.ServerWatchdogMixin",
     "conduit.CallScannerMixin",
+    "conduit.VirtualMachineMixin",
     "converter.ModelConverterMixin",
     "converter.VanillaPackProviderMixin",
     "creative.BlockStateSerializerMixin",

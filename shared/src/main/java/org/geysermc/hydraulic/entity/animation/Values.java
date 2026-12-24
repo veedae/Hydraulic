@@ -47,6 +47,17 @@ public final class Values {
     }
 
     /**
+     * Gets the texts a value is built from, in the order they are written in.
+     *
+     * @param value the value
+     * @return the texts
+     */
+    @NotNull
+    public static List<String> texts(@NotNull Value value) {
+        return value instanceof Value.Literal(String text) ? List.of(text) : children(value).stream().flatMap(child -> texts(child).stream()).toList();
+    }
+
+    /**
      * Rewrites a value from the leaves up, rewriting a value shared by several parents only once.
      *
      * @param value the value
@@ -99,10 +110,12 @@ public final class Values {
             case Value.Conditional(Value condition, Value then, Value otherwise) -> List.of(condition, then, otherwise);
             case Value.InstanceCall(String _, String _, Value receiver, List<Value> args) -> {
                 List<Value> all = new ArrayList<>(args);
-                all.add(receiver);
+                all.addFirst(receiver);
                 yield all;
             }
             case Value.StaticCall(String _, String _, List<Value> args) -> args;
+            case Value.Constructed(String _, List<Value> args) -> args;
+            case Value.Lambda lambda -> lambda.captures();
             case Value.InstanceField(Value receiver, String _, String _) -> List.of(receiver);
             case Value.InstanceOf(Value inner, String _) -> List.of(inner);
             default -> List.of();
