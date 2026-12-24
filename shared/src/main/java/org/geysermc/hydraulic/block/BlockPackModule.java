@@ -514,7 +514,6 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 continue;
             }
 
-            int blockId = registry.getId(block);
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 CustomBlockState.Builder stateBuilder = blockData.blockStateBuilder();
                 for (Property<?> property : visible.properties()) {
@@ -529,39 +528,46 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     }
                 }
 
-                PistonBehavior pistonBehavior = switch (state.getPistonPushReaction()) {
-                    case PUSH_PULL -> PistonBehavior.PUSH_PULL;
-                    case PUSH -> PistonBehavior.PUSH;
-                    case POPPED -> PistonBehavior.POPPED;
-                    case IMMOVEABLE -> PistonBehavior.IMMOVEABLE;
-                    case IGNORE_ENTITY -> PistonBehavior.IGNORE_ENTITY;
-                };
-
-                CustomBlockState customBlockState = stateBuilder.build();
-                JavaBlockState.Builder javaBlockStateBuilder = JavaBlockState.builder()
-                        .identifier(BlockStateParser.serialize(state))
-                        .javaId(Block.getId(state))
-                        .blockHardness(block.defaultDestroyTime()) // TODO: Check
-                        .canBreakWithHand(!state.requiresCorrectToolForDrops())
-                        .waterlogged(!fluid && state.getFluidState().is(Fluids.WATER))
-                        .stateGroupId(blockId)
-                        .pistonBehavior(pistonBehavior.name());
-
-                /*
-                List<AABB> aabbs = collisionShape.toAabbs();
-                JavaBoundingBox[] bbs = new JavaBoundingBox[aabbs.size()];
-                for (int i = 0; i < aabbs.size(); i++) {
-                    AABB aabb = aabbs.get(i);
-                    bbs[i] = new JavaBoundingBox(aabb.minX, aabb.minY, aabb.minZ, aabb.maxX, aabb.maxY, aabb.maxZ);
-                }
-
-                javaBlockStateBuilder.collision(bbs);
-                 */
-                javaBlockStateBuilder.collision(new JavaBoundingBox[0]); // TODO
-
-                event.registerOverride(javaBlockStateBuilder.build(), customBlockState);
+                event.registerOverride(javaState(state), stateBuilder.build());
             }
         }
+    }
+
+    /**
+     * Creates what Geyser needs to know about a block state of a mod.
+     */
+    @NotNull
+    static JavaBlockState javaState(@NotNull BlockState state) {
+        PistonBehavior pistonBehavior = switch (state.getPistonPushReaction()) {
+            case PUSH_PULL -> PistonBehavior.PUSH_PULL;
+            case PUSH -> PistonBehavior.PUSH;
+            case POPPED -> PistonBehavior.POPPED;
+            case IMMOVEABLE -> PistonBehavior.IMMOVEABLE;
+            case IGNORE_ENTITY -> PistonBehavior.IGNORE_ENTITY;
+        };
+
+        Block block = state.getBlock();
+        JavaBlockState.Builder javaBlockStateBuilder = JavaBlockState.builder()
+                .identifier(BlockStateParser.serialize(state))
+                .javaId(Block.getId(state))
+                .blockHardness(block.defaultDestroyTime()) // TODO: Check
+                .canBreakWithHand(!state.requiresCorrectToolForDrops())
+                .waterlogged(!(block instanceof LiquidBlock) && state.getFluidState().is(Fluids.WATER))
+                .stateGroupId(BuiltInRegistries.BLOCK.getId(block))
+                .pistonBehavior(pistonBehavior.name());
+
+        /*
+        List<AABB> aabbs = collisionShape.toAabbs();
+        JavaBoundingBox[] bbs = new JavaBoundingBox[aabbs.size()];
+        for (int i = 0; i < aabbs.size(); i++) {
+            AABB aabb = aabbs.get(i);
+            bbs[i] = new JavaBoundingBox(aabb.minX, aabb.minY, aabb.minZ, aabb.maxX, aabb.maxY, aabb.maxZ);
+        }
+
+        javaBlockStateBuilder.collision(bbs);
+         */
+        javaBlockStateBuilder.collision(new JavaBoundingBox[0]); // TODO
+        return javaBlockStateBuilder.build();
     }
 
     /**

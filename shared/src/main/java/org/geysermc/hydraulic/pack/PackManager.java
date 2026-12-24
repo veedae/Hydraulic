@@ -13,6 +13,7 @@ import org.geysermc.event.Event;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.hydraulic.HydraulicImpl;
+import org.geysermc.hydraulic.block.BlockCopies;
 import org.geysermc.hydraulic.block.BlockParts;
 import org.geysermc.hydraulic.block.ModelSize;
 import org.geysermc.hydraulic.pack.context.PackEventContext;
@@ -87,6 +88,7 @@ public class PackManager {
     private final ListMultimap<String, ModInfo> namespacesToMods = MultimapBuilder.hashKeys().arrayListValues(1).build();
     private final ListMultimap<String, Identifier> modsToBlocks = MultimapBuilder.hashKeys().arrayListValues().build();
     private final ListMultimap<String, Identifier> modsToItems = MultimapBuilder.hashKeys().arrayListValues().build();
+    private final BlockCopies blockCopies = new BlockCopies();
 
     private final Map<String, ResourcePack> modPacks = new LinkedHashMap<>();
     private List<ConverterPipeline<?, ?>> packConverters;
@@ -174,6 +176,7 @@ public class PackManager {
             }
         }
 
+        GeyserApi.api().eventBus().register(this.hydraulic, this.blockCopies);
         GeyserApi.api().eventBus().register(this.hydraulic, new PackListener(this.hydraulic, this));
     }
 
@@ -283,14 +286,22 @@ public class PackManager {
         this.modsToBlocks.clear();
         BuiltInRegistries.BLOCK.keySet().stream()
             .filter(id -> !id.getNamespace().equals("minecraft"))
-            .forEach(id -> this.registerAssetOwner(this.modsToBlocks, id, id, "blockstates", "block state"));
+            .forEach(id -> {
+                if (!this.registerAssetOwner(this.modsToBlocks, id, id, "blockstates") && !this.blockCopies.add(id)) {
+                    LOGGER.warn("Failed to find path for block state {}, skipping", id);
+                }
+            });
 
         this.modsToItems.clear();
         BuiltInRegistries.ITEM.keySet().stream()
             .filter(id -> !id.getNamespace().equals("minecraft"))
             .forEach(id -> Optional.ofNullable(BuiltInRegistries.ITEM.getValue(id).components().get(DataComponents.ITEM_MODEL))
                 .ifPresentOrElse(
-                    model -> this.registerAssetOwner(this.modsToItems, id, model, "items", "item"),
+                    model -> {
+                        if (!this.registerAssetOwner(this.modsToItems, id, model, "items")) {
+                            LOGGER.warn("Failed to find path for item {}, skipping", id);
+                        }
+                    },
                     () -> LOGGER.warn("Failed to find item model component for item {}, skipping", id)
                 ));
     }
@@ -302,17 +313,15 @@ public class PackManager {
      * @param id the registry ID being looked up
      * @param assetId the asset to look for
      * @param assetType the asset directory, e.g. {@code blockstates} or {@code items}
-     * @param description entry type name used when logging
+     * @return whether a mod has the file
      */
-    private void registerAssetOwner(Multimap<String, Identifier> target, Identifier id, Identifier assetId, String assetType, String description) {
+    private boolean registerAssetOwner(Multimap<String, Identifier> target, Identifier id, Identifier assetId, String assetType) {
         final String assetPath = "assets/" + assetId.getNamespace() + "/" + assetType + "/" + assetId.getPath() + ".json";
-        this.namespacesToMods.get(id.getNamespace()).stream()
+        return this.namespacesToMods.get(id.getNamespace()).stream()
             .filter(mod -> mod.resolveFile(assetPath) != null)
             .findFirst()
-            .ifPresentOrElse(
-                mod -> target.put(mod.id(), id),
-                () -> LOGGER.warn("Failed to find path for {} {}, skipping", description, id)
-            );
+            .map(mod -> target.put(mod.id(), id))
+            .isPresent();
     }
 
     /**

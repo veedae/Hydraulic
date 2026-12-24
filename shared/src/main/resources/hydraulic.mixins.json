@@ -18,6 +18,7 @@
     "creative.MinecraftResourcePackReaderImplMixin",
     "creative.ModelSerializerMixin",
     "creative.PackMetaCodecMixin",
+    "geyser.BlockRegistryPopulatorMixin",
     "geyser.ClientboundAddEntityPacketMixin",
     "geyser.CustomBlockRegistryPopulatorMixin",
     "geyser.DataComponentTypesMixin",
