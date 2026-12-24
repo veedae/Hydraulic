@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Evaluates a summarized value against a live object, calling the methods and reading the fields it
  * names through reflection.
  */
-public final class ValueEvaluator {
+public class ValueEvaluator {
     private static final String CLIENT_PACKAGE = "net/minecraft/client/";
 
     private final Map<String, Optional<Executable>> executables = new ConcurrentHashMap<>();
@@ -28,9 +28,10 @@ public final class ValueEvaluator {
     /**
      * Stands in for an object that only exists on the client.
      *
+     * @param type the name of its class
      * @param fields the fields whose value is known, by name
      */
-    public record ClientObject(@NotNull Map<String, Object> fields) {
+    public record ClientObject(@NotNull String type, @NotNull Map<String, Object> fields) {
     }
 
     /**
@@ -49,7 +50,7 @@ public final class ValueEvaluator {
             case Value.This _ -> subject;
             case Value.InstanceField(Value receiver, String _, String name) -> {
                 Object target = this.evaluate(receiver, subject);
-                if (target instanceof ClientObject(Map<String, Object> known) && known.containsKey(name)) {
+                if (target instanceof ClientObject(String _, Map<String, Object> known) && known.containsKey(name)) {
                     yield known.get(name);
                 }
                 yield get(this.field(target == null ? null : target.getClass(), name), target);

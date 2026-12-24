@@ -29,27 +29,23 @@ import java.util.Map;
  * Finds what the menu screens of a mod draw behind their slots, by reading the mod's client code.
  */
 public final class ScreenScanner {
-    private static final String CONSTRUCTOR = "<init>";
-    private static final String VANILLA_SCREENS = "net/minecraft/client/gui/screens/inventory/";
-    private static final String BASE_SCREEN = VANILLA_SCREENS + "AbstractContainerScreen";
+    static final String CONSTRUCTOR = "<init>";
+    static final String VANILLA_SCREENS = "net/minecraft/client/gui/screens/inventory/";
     private static final String MINECRAFT = "net/minecraft/";
     /** The arguments that Minecraft creates a screen with, after the menu. */
     private static final List<ClassDesc> SCREEN_ARGUMENTS = List.of(
             ClassDesc.of("net.minecraft.world.entity.player.Inventory"), ClassDesc.of("net.minecraft.network.chat.Component")
     );
 
-    private static final List<Value> CONSTRUCTOR_ARGUMENTS = List.of(new Value.Parameter(0), new Value.Parameter(1), new Value.Parameter(2));
-
     private final ConduitContext context;
     private final Logger logger;
-    private final VirtualMachine vm;
-    private final ValueEvaluator evaluator = new ValueEvaluator();
+    private final ScreenReader reader;
     private final Map<ClassDesc, String> screens = new HashMap<>();
 
     public ScreenScanner(@NotNull ConduitContext context, @NotNull Logger logger) {
         this.context = context;
         this.logger = logger;
-        this.vm = VirtualMachineFactory.create(context).await();
+        this.reader = new ScreenReader(new ClientCode(context), logger);
 
         for (ClassInfo type : ModClasses.list(context)) {
             ClassDesc menu = this.isMenuScreen(type) ? this.menu(type.name()) : null;
@@ -114,7 +110,7 @@ public final class ScreenScanner {
         }
 
         try {
-            return this.background(screen, this.create(screen, menu == null ? new ClientObject(Map.of()) : menu));
+            return this.reader.read(screen, menu == null ? new ClientObject(menuClass, Map.of()) : menu);
         } catch (RuntimeException | LinkageError e) {
             this.logger.debug("Could not find what {} draws", screen, e);
             return null;
@@ -135,84 +131,5 @@ public final class ScreenScanner {
             code = code.superclass().map(superclass -> this.read(superclass.asInternalName())).orElse(null);
         }
         return null;
-    }
-
-    /**
-     * Gets the fields that a screen has once it is opened, as if it filled the whole window.
-     */
-    @NotNull
-    private ClientObject create(@NotNull String screen, @NotNull Object menu) {
-        Object width = 176;
-        Object height = 166;
-        Summary constructor = this.vm.summarize(new Value.Constructed(screen, CONSTRUCTOR_ARGUMENTS));
-        for (Summary.Invocation invocation : constructor.invocations()) {
-            if (invocation.call() instanceof Value.InstanceCall(String owner, String name, Value.This _, List<Value> args)
-                    && owner.replace('.', '/').equals(BASE_SCREEN) && name.equals(CONSTRUCTOR) && args.size() == 5) {
-                width = this.evaluator.evaluate(args.get(3), menu);
-                height = this.evaluator.evaluate(args.get(4), menu);
-            }
-        }
-
-        Map<String, Object> fields = new HashMap<>(Map.of(
-                "menu", menu, "leftPos", 0, "topPos", 0,
-                "width", width, "height", height, "imageWidth", width, "imageHeight", height
-        ));
-        for (Summary.Assignment assignment : constructor.assignments()) {
-            if (assignment.target() instanceof Value.This) {
-                try {
-                    fields.put(assignment.field(), this.evaluator.evaluate(assignment.value(), menu));
-                } catch (RuntimeException | LinkageError e) {
-                    this.logger.debug("Could not find the value of {} in {}", assignment.field(), screen);
-                }
-            }
-        }
-        return new ClientObject(fields);
-    }
-
-    @Nullable
-    private ScreenBackground background(@NotNull String className, @NotNull ClientObject screen) {
-        List<ScreenBackground.Image> images = new ArrayList<>();
-        Summary drawn = this.vm.summarize(className, "extractBackground", null);
-        for (Summary.Invocation invocation : drawn.invocations()) {
-            if (!(invocation.call() instanceof Value.InstanceCall call) || !call.methodName().equals("blit") || call.args().size() < 10) {
-                continue;
-            }
-
-            try {
-                if (invocation.condition() == null || ValueEvaluator.number(this.evaluator.evaluate(invocation.condition(), screen)) != 0) {
-                    images.add(this.image(call.args(), screen));
-                }
-            } catch (RuntimeException | LinkageError e) {
-                // The first image is the background itself, the others are drawn on top of it
-                if (images.isEmpty()) {
-                    throw e;
-                }
-                this.logger.debug("Leaving out an image of {}: {}", className, call);
-            }
-        }
-        return images.isEmpty() ? null : new ScreenBackground(size(screen, "imageWidth"), size(screen, "imageHeight"), images);
-    }
-
-    private static int size(@NotNull ClientObject screen, @NotNull String field) {
-        return (int) ValueEvaluator.number(screen.fields().get(field));
-    }
-
-    /**
-     * Reads the arguments of one of the {@code blit} methods of {@code GuiGraphicsExtractor}.
-     */
-    @NotNull
-    private ScreenBackground.Image image(@NotNull List<Value> args, @NotNull ClientObject screen) {
-        Identifier texture = (Identifier) this.evaluator.evaluate(args.get(1), screen);
-        int[] numbers = args.subList(2, args.size()).stream()
-                .mapToInt(arg -> (int) ValueEvaluator.number(this.evaluator.evaluate(arg, screen)))
-                .toArray();
-        // The longer methods also take the size of the part of the texture to draw
-        boolean hasRegion = numbers.length >= 10;
-        int textureSize = hasRegion ? 8 : 6;
-        return new ScreenBackground.Image(
-                Key.key(texture.getNamespace(), texture.getPath().replaceFirst("^textures/", "")),
-                numbers[0], numbers[1], numbers[4], numbers[5], numbers[2], numbers[3],
-                numbers[hasRegion ? 6 : 4], numbers[hasRegion ? 7 : 5], numbers[textureSize], numbers[textureSize + 1]
-        );
     }
 }
