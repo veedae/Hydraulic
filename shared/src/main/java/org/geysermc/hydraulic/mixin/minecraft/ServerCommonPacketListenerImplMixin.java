@@ -66,10 +66,7 @@ public abstract class ServerCommonPacketListenerImplMixin {
             cancellable = true
     )
     private void hydraulic$dropUnknown(Packet<?> packet, ChannelFutureListener listener, CallbackInfo ci) {
-        Identifier id = packet instanceof ClientboundLevelParticlesPacket particles
-                ? BuiltInRegistries.PARTICLE_TYPE.getKey(particles.particle().getType())
-                : packet.type().id();
-        if (id != null && !id.getNamespace().equals("minecraft") && this.hydraulic$isBedrock()) {
+        if (hydraulic$isUnknown(packet) && this.hydraulic$isBedrock()) {
             ci.cancel();
         }
     }
@@ -94,7 +91,9 @@ public abstract class ServerCommonPacketListenerImplMixin {
         if (packet instanceof ClientboundBundlePacket bundle) {
             List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>();
             for (Packet<? super ClientGamePacketListener> inner : bundle.subPackets()) {
-                packets.add((Packet<? super ClientGamePacketListener>) this.hydraulic$translate(inner));
+                if (!hydraulic$isUnknown(inner)) {
+                    packets.add((Packet<? super ClientGamePacketListener>) this.hydraulic$translate(inner));
+                }
             }
 
             return new ClientboundBundlePacket(packets);
@@ -127,6 +126,14 @@ public abstract class ServerCommonPacketListenerImplMixin {
     @Unique
     private boolean hydraulic$isBedrock() {
         return GeyserApi.api().isBedrockPlayer(((ServerCommonPacketListenerImpl) (Object) this).getOwner().id());
+    }
+
+    @Unique
+    private static boolean hydraulic$isUnknown(Packet<?> packet) {
+        Identifier id = packet instanceof ClientboundLevelParticlesPacket particles
+                ? BuiltInRegistries.PARTICLE_TYPE.getKey(particles.particle().getType())
+                : packet.type().id();
+        return id != null && !id.getNamespace().equals("minecraft");
     }
 
     @Unique

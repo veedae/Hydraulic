@@ -1,10 +1,14 @@
 package org.geysermc.hydraulic.mixin.minecraft;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.hydraulic.api.BlockStructure;
 import org.geysermc.hydraulic.entity.BlockStructureDisplay;
 import org.geysermc.hydraulic.entity.CustomEntityTypes;
@@ -19,7 +23,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.function.Consumer;
 
-@Mixin(ServerEntity.class)
+// Has to run before the mixin for NeoForge, which changes the type in the packet
+@Mixin(value = ServerEntity.class, priority = 900)
 public class ServerEntityMixin {
     @Shadow
     @Final
@@ -63,5 +68,19 @@ public class ServerEntityMixin {
     @Inject(method = "sendPairingData", at = @At("HEAD"))
     private void rememberEntity(ServerPlayer player, Consumer<Packet<ClientGamePacketListener>> broadcast, CallbackInfo ci) {
         CustomEntityTypes.remember(this.entity);
+    }
+
+    /**
+     * Mods can send their entities with a packet of their own, often one that extends the game's, which Geyser doesn't know
+     */
+    @ModifyExpressionValue(
+            method = "sendPairingData",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getAddEntityPacket(Lnet/minecraft/server/level/ServerEntity;)Lnet/minecraft/network/protocol/Packet;")
+    )
+    private Packet<?> sendVanillaPacket(Packet<?> packet, @Local(argsOnly = true) ServerPlayer player) {
+        if (packet.getClass() == ClientboundAddEntityPacket.class || !GeyserApi.api().isBedrockPlayer(player.getUUID())) {
+            return packet;
+        }
+        return new ClientboundAddEntityPacket(this.entity, (ServerEntity) (Object) this);
     }
 }
