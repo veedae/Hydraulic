@@ -6,7 +6,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import org.geysermc.hydraulic.HydraulicImpl;
-import org.geysermc.hydraulic.mixin.minecraft.AbstractContainerMenuAccessor;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -29,7 +28,7 @@ public final class MenuIds {
      */
     @Nullable
     public static Identifier of(@NotNull AbstractContainerMenu menu) {
-        MenuType<?> type = ((AbstractContainerMenuAccessor) menu).hydraulic$menuType();
+        MenuType<?> type = type(menu);
         if (type != null) {
             Identifier id = BuiltInRegistries.MENU.getKey(type);
             return id == null || id.getNamespace().equals(Identifier.DEFAULT_NAMESPACE) ? null : id;
@@ -39,6 +38,15 @@ public final class MenuIds {
         return mod == null ? null : Identifier.fromNamespaceAndPath(
                 mod.namespace(), CaseFormat.UPPER_CAMEL.to(CaseFormat.LOWER_UNDERSCORE, menu.getClass().getSimpleName())
         );
+    }
+
+    @Nullable
+    private static MenuType<?> type(@NotNull AbstractContainerMenu menu) {
+        try {
+            return menu.getType();
+        } catch (UnsupportedOperationException e) {
+            return null;
+        }
     }
 
     @Nullable

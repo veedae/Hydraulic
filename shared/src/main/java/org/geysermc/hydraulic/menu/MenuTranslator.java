@@ -20,7 +20,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import org.geysermc.geyser.api.GeyserApi;
@@ -169,11 +168,12 @@ public final class MenuTranslator {
      */
     @Nullable
     private static MenuType<?> vanillaType(@NotNull AbstractContainerMenu menu) {
-        return switch (menu) {
-            case AbstractFurnaceMenu furnace when furnace.slots.size() == AbstractFurnaceMenu.SLOT_COUNT + 36 -> MenuType.FURNACE;
-            case CraftingMenu ignored -> MenuType.CRAFTING;
-            default -> null;
-        };
+        // Set by the constructor of the vanilla menu that the modded one extends
+        MenuType<?> extended = ((AbstractContainerMenuAccessor) menu).hydraulic$menuType();
+        if (extended != null && !isModded(BuiltInRegistries.MENU.getKey(extended))) {
+            return extended;
+        }
+        return menu instanceof AbstractFurnaceMenu && menu.slots.size() == AbstractFurnaceMenu.SLOT_COUNT + 36 ? MenuType.FURNACE : null;
     }
 
     /**
