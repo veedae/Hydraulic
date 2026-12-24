@@ -81,7 +81,7 @@ public final class BedrockTestClient implements AutoCloseable {
                     protected void initSession(BedrockClientSession session) {
                         BedrockTestClient.this.session = session;
                         session.setCodec(CODEC);
-                        session.getPeer().getCodecHelper().setEncodingSettings(EncodingSettings.CLIENT);
+                        session.getPeer().getCodecHelper().setEncodingSettings(EncodingSettings.UNLIMITED);
                         session.setPacketHandler(new Handler());
                     }
                 })
