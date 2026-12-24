@@ -128,6 +128,7 @@ public abstract class MinecraftResourcePackReaderImplMixin {
             )
     )
     private void injectKeyCreation(Args args) {
-        args.set(1, ((String) args.get(1)).toLowerCase());
+        // The game skips files with other characters in their name, but here one would stop the whole pack from being read
+        args.set(1, ((String) args.get(1)).toLowerCase().replaceAll("[^a-z0-9/._-]", "_"));
     }
 }

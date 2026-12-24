@@ -17,6 +17,7 @@
     "creative.ItemSerializerMixin",
     "creative.MinecraftResourcePackReaderImplMixin",
     "creative.ModelSerializerMixin",
+    "creative.OverlayEntryImplMixin",
     "creative.PackMetaCodecMixin",
     "geyser.BlockRegistryPopulatorMixin",
     "geyser.ClientboundAddEntityPacketMixin",

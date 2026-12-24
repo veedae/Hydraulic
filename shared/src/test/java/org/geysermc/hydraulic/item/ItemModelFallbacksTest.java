@@ -20,6 +20,12 @@ class ItemModelFallbacksTest {
     }
 
     @Test
+    void moddedHeadUsesItsBase() {
+        assertFallback("{type: 'minecraft:model', model: 'minecraft:item/template_skull'}",
+                "{type: 'minecraft:special', base: 'minecraft:item/template_skull', model: {type: 'minecraft:head', kind: 'mod:golem'}}");
+    }
+
+    @Test
     void moddedTintIsLeftOut() {
         assertFallback("{type: 'minecraft:model', model: 'mod:item/bean', tints: [{type: 'minecraft:constant', value: 16777215}]}",
                 "{type: 'minecraft:model', model: 'mod:item/bean', tints: [{type: 'mod:bean'}]}");

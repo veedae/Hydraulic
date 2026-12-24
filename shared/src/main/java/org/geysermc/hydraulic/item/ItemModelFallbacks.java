@@ -31,7 +31,7 @@ public final class ItemModelFallbacks {
         }
 
         // Special models are drawn by a renderer, and only use their base for how to hold the item
-        if (model.get("model") instanceof JsonObject renderer && isModded(renderer, "type")) {
+        if (model.get("model") instanceof JsonObject renderer && (isModded(renderer, "type") || isModded(renderer, "kind"))) {
             return reference(model.get("base"));
         }
 
@@ -45,7 +45,14 @@ public final class ItemModelFallbacks {
         return model;
     }
 
-    private static JsonObject nestedModel(JsonObject model) {
+    /**
+     * Gets the closest model in an item model that can't be used itself.
+     *
+     * @param model the item model, as in an item definition
+     * @return the nested model, or an empty one if there is none
+     */
+    @NotNull
+    public static JsonObject nestedModel(@NotNull JsonObject model) {
         for (String name : NESTED_MODELS) {
             JsonElement nested = model.get(name);
             if (nested instanceof JsonArray list && !list.isEmpty()) {
