@@ -236,6 +236,7 @@ public class PackManager {
         // Now export the pack
         try {
             bedrockPack.export();
+            LongPaths.shorten(packFolder);
             new PackPackager().pack(new PackConverter(), packFolder, packPath, logListener);
             PathUtils.deleteDirectory(packFolder);
         } catch (IOException ex) {
