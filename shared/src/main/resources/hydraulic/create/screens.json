@@ -38,12 +38,6 @@
     "inventory": [ 8, 131 ],
     "hotbar": [ 8, 189 ]
   },
-  "create:package_filter_menu": {
-    "menu": "com.zurrtum.create.content.logistics.filter.PackageFilterMenu",
-    "slots": [],
-    "inventory": [ 40, 101 ],
-    "hotbar": [ 40, 159 ]
-  },
   "create:package_port_menu": {
     "menu": "com.zurrtum.create.content.logistics.packagePort.PackagePortMenu",
     "slots": [
