@@ -5,6 +5,8 @@ import io.netty.channel.EventLoopGroup;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
 import io.netty.channel.socket.nio.NioDatagramChannel;
+import org.cloudburstmc.math.vector.Vector3f;
+import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.netty.channel.raknet.RakChannelFactory;
 import org.cloudburstmc.netty.channel.raknet.config.RakChannelOption;
 import org.cloudburstmc.protocol.bedrock.BedrockClientSession;
@@ -17,6 +19,10 @@ import org.cloudburstmc.protocol.bedrock.data.command.CommandOriginData;
 import org.cloudburstmc.protocol.bedrock.data.command.CommandOriginType;
 import org.cloudburstmc.protocol.bedrock.data.definitions.BlockDefinition;
 import org.cloudburstmc.protocol.bedrock.data.definitions.ItemDefinition;
+import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerId;
+import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
+import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.InventoryTransactionType;
+import org.cloudburstmc.protocol.bedrock.data.inventory.transaction.ItemUseTransaction;
 import org.cloudburstmc.protocol.bedrock.netty.initializer.BedrockClientInitializer;
 import org.cloudburstmc.protocol.bedrock.packet.*;
 import org.cloudburstmc.protocol.bedrock.util.EncryptionUtils;
@@ -46,6 +52,7 @@ public final class BedrockTestClient implements AutoCloseable {
     private static final BedrockCodec CODEC = Bedrock_v2259.CODEC;
     private static final int RAKNET_VERSION = 11;
     private static final long TIMEOUT_MILLIS = 10_000;
+    private static final int FACE_UP = 1;
 
     private final String name;
     private final KeyPair keys = EncryptionUtils.createKeyPair();
@@ -53,6 +60,9 @@ public final class BedrockTestClient implements AutoCloseable {
     private final List<BedrockPacket> received = new ArrayList<>();
 
     private BedrockClientSession session;
+    private volatile long runtimeEntityId;
+    private volatile Vector3f eyePosition;
+    private int selectedSlot;
 
     public BedrockTestClient(String name) {
         this.name = name;
@@ -93,6 +103,48 @@ public final class BedrockTestClient implements AutoCloseable {
         CommandRequestPacket packet = new CommandRequestPacket();
         packet.setCommand(command);
         packet.setCommandOriginData(new CommandOriginData(CommandOriginType.PLAYER, UUID.randomUUID(), "", 0));
+        this.send(packet);
+    }
+
+    /**
+     * Gets the block the player is standing in.
+     */
+    public Vector3i blockPosition() {
+        return this.eyePosition.toInt().down();
+    }
+
+    /**
+     * Selects a slot of the hotbar.
+     */
+    public void selectSlot(int slot) {
+        MobEquipmentPacket packet = new MobEquipmentPacket();
+        packet.setRuntimeEntityId(this.runtimeEntityId);
+        packet.setItem(ItemData.AIR);
+        packet.setInventorySlot(slot);
+        packet.setHotbarSlot(slot);
+        packet.setContainerId(ContainerId.INVENTORY);
+        this.send(packet);
+        this.selectedSlot = slot;
+    }
+
+    /**
+     * Clicks the top of a block.
+     *
+     * @param block the position of the block
+     * @param item the item in the player's hand
+     */
+    public void useItemOn(Vector3i block, ItemData item) {
+        InventoryTransactionPacket packet = new InventoryTransactionPacket();
+        packet.setTransactionType(InventoryTransactionType.ITEM_USE);
+        packet.setTriggerType(ItemUseTransaction.TriggerType.PLAYER_INPUT);
+        packet.setClientInteractPrediction(ItemUseTransaction.PredictedResult.SUCCESS);
+        packet.setBlockPosition(block);
+        packet.setBlockFace(FACE_UP);
+        packet.setBlockDefinition(() -> 0);
+        packet.setHotbarSlot(this.selectedSlot);
+        packet.setItemInHand(item);
+        packet.setPlayerPosition(this.eyePosition);
+        packet.setClickPosition(Vector3f.from(0.5f, 1, 0.5f));
         this.send(packet);
     }
 
@@ -195,7 +247,6 @@ public final class BedrockTestClient implements AutoCloseable {
      * Answers what the server needs an answer to, and keeps every packet for {@link #await}.
      */
     private final class Handler implements BedrockPacketHandler {
-        private long runtimeEntityId;
 
         @Override
         public PacketSignal handlePacket(BedrockPacket packet) {
@@ -236,11 +287,12 @@ public final class BedrockTestClient implements AutoCloseable {
                     radius.setRadius(2);
                     radius.setMaxRadius(2);
                     session.sendPacket(radius);
-                    this.runtimeEntityId = start.getRuntimeEntityId();
+                    runtimeEntityId = start.getRuntimeEntityId();
                 }
+                case MovePlayerPacket move when move.getRuntimeEntityId() == runtimeEntityId -> eyePosition = move.getPosition();
                 case PlayStatusPacket status when status.getStatus() == PlayStatusPacket.Status.PLAYER_SPAWN -> {
                     SetLocalPlayerAsInitializedPacket initialized = new SetLocalPlayerAsInitializedPacket();
-                    initialized.setRuntimeEntityId(this.runtimeEntityId);
+                    initialized.setRuntimeEntityId(runtimeEntityId);
                     session.sendPacket(initialized);
                 }
                 case ItemComponentPacket items -> session.getPeer().getCodecHelper().setItemDefinitions(

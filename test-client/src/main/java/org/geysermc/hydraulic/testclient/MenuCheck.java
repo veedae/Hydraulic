@@ -53,7 +53,7 @@ public final class MenuCheck {
      * Cells of the machine: its slots at 0 to 2 with the output in the middle, then the buttons and the progress.
      */
     private void machine() throws InterruptedException {
-        String title = this.openScreen("machine");
+        String title = this.openScreen(() -> this.client.runCommand("/hydraulictest machine"));
         expect("machine has a screen and a translated title", title.matches(".*(§[wxyz]){16}§rMachine"));
         List<ItemData> items = this.awaitContent(content -> !content.stream().allMatch(ItemData.AIR::equals));
         expect("machine starts without output", items.get(1).equals(ItemData.AIR));
@@ -112,23 +112,23 @@ public final class MenuCheck {
     }
 
     private List<ItemData> open(String menu) throws InterruptedException {
-        this.openScreen(menu);
+        this.openScreen(() -> this.client.runCommand("/hydraulictest " + menu));
         // Geyser can show the chest before its contents have arrived
         return this.awaitContent(content -> !content.stream().allMatch(ItemData.AIR::equals));
     }
 
     /**
-     * Opens a menu with the test mod's command.
+     * Does something that opens a menu.
      *
      * @return the title of the chest it is shown as
      */
-    String openScreen(String menu) throws InterruptedException {
+    String openScreen(Runnable open) throws InterruptedException {
         this.client.forget(ContainerOpenPacket.class);
         this.client.forget(ContainerClosePacket.class);
         this.client.forget(InventoryContentPacket.class);
         this.client.forget(BlockEntityDataPacket.class);
-        this.client.runCommand("/hydraulictest " + menu);
-        this.client.await(ContainerOpenPacket.class, open -> true);
+        open.run();
+        this.client.await(ContainerOpenPacket.class, packet -> true);
         return this.client.await(BlockEntityDataPacket.class, chest -> chest.getData().containsKey("CustomName")).getData().getString("CustomName");
     }
 
