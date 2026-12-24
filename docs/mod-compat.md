@@ -129,6 +129,9 @@ Bedrock players and moves them along. Hydraulic does this for Create's contrapti
 [mixin](../shared/src/main/java/org/geysermc/hydraulic/mixin/create/AbstractContraptionEntityMixin.java), which also works
 for mods that can't depend on Hydraulic.
 
+Blocks for which `isUsable` is true can be tapped, which calls `useBlock`. Passengers sit on the block that `seat` returns for
+them. That's how Bedrock players sit in Create's trains and drive them.
+
 ## Items that lie in blocks
 
 Hydraulic shows the items that a block draws where [`compat.json`](#compatjson) says, or on top of the block. If they move,

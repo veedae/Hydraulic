@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Rotation;
@@ -14,11 +15,14 @@ import net.minecraft.world.phys.Vec3;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.hydraulic.api.BlockStructure;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Shows a {@link BlockStructure} to Bedrock players, with a falling block that doesn't fall for each of its blocks.
@@ -73,6 +77,11 @@ public final class BlockStructureDisplay {
             this.updateBlocks();
         }
         this.blocks.forEach((position, block) -> block.move(this.structure.structurePosition(position)));
+
+        Map<BlockPos, List<Entity>> riders = this.entity.getPassengers().stream()
+                .filter(passenger -> this.structure.seat(passenger) != null)
+                .collect(Collectors.groupingBy(this.structure::seat));
+        this.blocks.forEach((position, block) -> block.setRiders(riders.getOrDefault(position, List.of())));
     }
 
     private void updateBlocks() {
@@ -91,7 +100,7 @@ public final class BlockStructureDisplay {
 
         states.forEach((position, state) -> {
             if (this.blocks.size() < MAX_BLOCKS && !this.blocks.containsKey(position) && isVisible(states, position, state)) {
-                ShownBlock block = new ShownBlock(state, this.structure.structurePosition(position));
+                ShownBlock block = new ShownBlock(position, state);
                 this.blocks.put(position, block);
                 this.players.forEach(block::show);
             }
@@ -124,23 +133,47 @@ public final class BlockStructureDisplay {
     private final class ShownBlock {
         private final BlockState state;
         private final ShownEntity<FallingBlockEntity> shown;
+        @Nullable
+        private final ShownEntity<UsableBlock> usable;
+        private List<Entity> riders = List.of();
 
-        private ShownBlock(BlockState state, Vec3 center) {
+        private ShownBlock(BlockPos position, BlockState state) {
+            BlockStructure structure = BlockStructureDisplay.this.structure;
+            Level level = BlockStructureDisplay.this.entity.level();
+            Vec3 bottom = bottom(structure.structurePosition(position));
+
             this.state = state;
-            FallingBlockEntity block = new FallingBlockEntity(EntityTypes.FALLING_BLOCK, BlockStructureDisplay.this.entity.level());
-            this.shown = new ShownEntity<>(block, Block.getId(state), bottom(center));
+            this.shown = new ShownEntity<>(new FallingBlockEntity(EntityTypes.FALLING_BLOCK, level), Block.getId(state), bottom);
+            this.usable = structure.isUsable(position) ? new ShownEntity<>(new UsableBlock(structure, position, level), 0, bottom) : null;
         }
 
         private void show(ServerPlayer player) {
             this.shown.show(player);
+            if (this.usable != null) {
+                this.usable.show(player);
+                player.connection.send(this.usable.entity().ridersPacket(this.riders));
+            }
         }
 
         private void hide(ServerPlayer player) {
             this.shown.hide(player);
+            if (this.usable != null) {
+                this.usable.hide(player);
+            }
         }
 
         private void move(Vec3 center) {
             this.shown.move(bottom(center), BlockStructureDisplay.this.players);
+            if (this.usable != null) {
+                this.usable.move(bottom(center), BlockStructureDisplay.this.players);
+            }
+        }
+
+        private void setRiders(List<Entity> riders) {
+            if (this.usable != null && !riders.equals(this.riders)) {
+                this.riders = riders;
+                BlockStructureDisplay.this.players.forEach(player -> player.connection.send(this.usable.entity().ridersPacket(riders)));
+            }
         }
 
         // The position of an entity is at its feet
