@@ -17,7 +17,7 @@ import java.util.Map;
  * The transformation component can only rotate a whole block, so this is for models that are one part of it.
  * See {@link UvLockBaker} for variants that keep their textures in place.
  */
-final class RotationBaker {
+public final class RotationBaker {
     private RotationBaker() {
     }
 
@@ -52,8 +52,12 @@ final class RotationBaker {
 
     /**
      * Gets how far a texture has to turn clockwise on a face for its top to point in a direction.
+     *
+     * @param face the face
+     * @param top the direction, along one of the axes of the face
+     * @return the rotation in degrees
      */
-    private static int turn(CubeFace face, Vector3Float top) {
+    public static int turn(@NotNull CubeFace face, @NotNull Vector3Float top) {
         Vector3Float normal = Vector3Float.ZERO.with(face.axis(), face.factor());
         Vector3Float current = textureTop(face);
         int degrees = 0;

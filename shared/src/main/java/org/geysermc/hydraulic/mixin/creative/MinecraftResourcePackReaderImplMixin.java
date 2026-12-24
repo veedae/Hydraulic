@@ -6,6 +6,7 @@ import net.kyori.adventure.key.Key;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.packs.PackType;
 import org.geysermc.hydraulic.HydraulicImpl;
+import org.geysermc.hydraulic.block.obj.ObjModels;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 import team.unnamed.creative.metadata.pack.FormatVersion;
 import team.unnamed.creative.metadata.pack.PackFormat;
+import team.unnamed.creative.model.Model;
 import team.unnamed.creative.overlay.ResourceContainer;
 import team.unnamed.creative.part.ResourcePackPart;
 import team.unnamed.creative.serialize.minecraft.GsonUtil;
@@ -95,7 +97,8 @@ public abstract class MinecraftResourcePackReaderImplMixin {
         try {
             // Item definitions have types of their own, which can have the same names
             JsonElement json = instance instanceof ItemSerializer ? jsonElement : HydraulicImpl.instance().compat().models().rewrite(jsonElement);
-            return instance.deserializeFromJson(json, key, currentFormat());
+            Object part = instance.deserializeFromJson(json, key, currentFormat());
+            return part instanceof Model model ? ObjModels.load(model, json) : part;
         } catch (Exception e) {
             LOGGER.error("Failed to deserialize JSON (" + key + "): " + e.getMessage());
         }

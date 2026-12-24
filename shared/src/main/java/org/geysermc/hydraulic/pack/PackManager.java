@@ -13,6 +13,7 @@ import org.geysermc.event.Event;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.hydraulic.HydraulicImpl;
+import org.geysermc.hydraulic.block.ModelSize;
 import org.geysermc.hydraulic.pack.context.PackEventContext;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.pack.context.PackPreProcessContext;
@@ -131,7 +132,7 @@ public class PackManager {
         this.packConverters.remove(AssetConverters.MANIFEST);
         AssetConverter<Model, BedrockModel> modelConverter = (model, context) -> {
             Key key = GeoUtil.flatKey(model.key());
-            BedrockModel bedrockModel = AssetConverters.MODEL.convert(model.toBuilder().key(key).build(), context);
+            BedrockModel bedrockModel = AssetConverters.MODEL.convert(ModelSize.fit(model).toBuilder().key(key).build(), context);
             // Packs replace each other's files, so every namespace gets its own folder
             return bedrockModel == null ? null : new BedrockModel(bedrockModel.type(), key.namespace() + "/" + bedrockModel.fileName(), bedrockModel.model());
         };

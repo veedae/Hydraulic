@@ -24,7 +24,8 @@ hydraulic/examplemod/
 ### `assets`
 
 These are normal Java resource pack files, and are used instead of the mod's own. For example, a block that is drawn by
-code has an empty model, so give it a model that looks like it.
+code has an empty model, so give it a model that looks like it. Models can also use an OBJ file with NeoForge's or Forge's
+loader.
 
 Chests can use Hydraulic's own chest model with their texture. They also need a block state that turns the model, which
 faces south. [`lootr`](../shared/src/main/resources/hydraulic/lootr) is an example:

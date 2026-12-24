@@ -1,6 +1,7 @@
 package org.geysermc.hydraulic.block;
 
 import net.kyori.adventure.key.Key;
+import org.geysermc.hydraulic.util.RotationUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.base.CubeFace;
@@ -112,15 +113,17 @@ public final class UvLockBaker {
      * Rotates the box of an element, including the angle it's tilted by, but not its faces.
      */
     static Element rotateBounds(Element element, int xTurns, int yTurns) {
-        Vector3Float a = rotate(element.from(), BLOCK_CENTER, xTurns, yTurns);
-        Vector3Float b = rotate(element.to(), BLOCK_CENTER, xTurns, yTurns);
+        Vector3Float center = rotate(element.from().add(element.to()).divide(2), BLOCK_CENTER, xTurns, yTurns);
+        // Boxes can be inside out by having a negative size, so only the order of the axes may change
+        Vector3Float halfSize = rotate(element.to().subtract(element.from()).divide(2), Vector3Float.ZERO, xTurns, yTurns)
+                .multiply(rotate(Vector3Float.ONE, Vector3Float.ZERO, xTurns, yTurns));
         ElementRotation tilt = element.rotation();
         return element.toBuilder()
-                .from(new Vector3Float(Math.min(a.x(), b.x()), Math.min(a.y(), b.y()), Math.min(a.z(), b.z())))
-                .to(new Vector3Float(Math.max(a.x(), b.x()), Math.max(a.y(), b.y()), Math.max(a.z(), b.z())))
+                .from(center.subtract(halfSize))
+                .to(center.add(halfSize))
                 .rotation(tilt == null ? null : new ElementRotation(
                         rotate(tilt.origin(), BLOCK_CENTER, xTurns, yTurns),
-                        rotate(tilt.rotation(), Vector3Float.ZERO, xTurns, yTurns),
+                        RotationUtil.turn(tilt.rotation(), xTurns, yTurns),
                         tilt.rescale()))
                 .build();
     }
