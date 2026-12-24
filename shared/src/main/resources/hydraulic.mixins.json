@@ -5,8 +5,10 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "minecraft.AbstractContainerMenuAccessor",
+    "minecraft.ConnectionAccessor",
     "minecraft.EntityInvoker",
     "minecraft.ServerCommonPacketListenerImplMixin",
+    "minecraft.ServerConfigurationPacketListenerImplMixin",
     "minecraft.ServerGamePacketListenerImplMixin",
     "minecraft.ServerPlayerMixin",
     "minecraft.ServerWatchdogMixin",
