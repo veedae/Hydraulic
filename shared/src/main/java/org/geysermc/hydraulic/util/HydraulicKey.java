@@ -109,4 +109,10 @@ public class HydraulicKey implements org.geysermc.geyser.api.util.Identifier, Ke
 
         return false;
     }
+
+    // The same as the other kinds of keys, so that they can be found in maps
+    @Override
+    public int hashCode() {
+        return 31 * this.namespace.hashCode() + this.path.hashCode();
+    }
 }
