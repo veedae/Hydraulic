@@ -30,6 +30,7 @@ import org.geysermc.hydraulic.util.ImageUtil;
 import org.geysermc.hydraulic.util.PackUtil;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.geysermc.pack.converter.type.model.ModelStitcher;
+import org.geysermc.pack.converter.util.LogListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.ResourcePack;
@@ -207,6 +208,9 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
                     String path = "textures/items/" + context.mod().id() + "/baked/" + itemLocation.getPath();
                     bedrockPack.addExtraFile(icon, path + ".png");
                     bedrockPack.addItemTexture(itemLocation.toString(), path);
+                    if (!flat) {
+                        this.addHeldItem(context, itemLocation, model, packLogListener);
+                    }
                     continue;
                 }
                 context.logger().warn("Could not bake the icon of {}", itemLocation);
@@ -225,6 +229,14 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
             String outputLoc = getOutputFromModel(context, layer0.key()); // TODO: sort this out, layer0.key() can be null, but the method we use doesn't want that
 
             bedrockPack.addItemTexture(itemLocation.toString(), outputLoc.replace(".png", ""));
+        }
+    }
+
+    private void addHeldItem(@NotNull PackPostProcessContext<ItemPackModule> context, @NotNull Identifier item, @NotNull Model model, @NotNull LogListener logListener) {
+        try {
+            HeldItem.add(context.bedrockResourcePack(), item, model, images(context.javaResourcePack()), logListener);
+        } catch (Exception e) {
+            context.logger().warn("Could not convert the model of {} for the hand", item, e);
         }
     }
 
