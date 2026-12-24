@@ -98,7 +98,10 @@ public abstract class MinecraftResourcePackReaderImplMixin {
             // Item definitions have types of their own, which can have the same names
             JsonElement json = instance instanceof ItemSerializer ? jsonElement : HydraulicImpl.instance().compat().models().rewrite(jsonElement);
             Object part = instance.deserializeFromJson(json, key, currentFormat());
-            return part instanceof Model model ? ObjModels.load(model, json) : part;
+            if (part instanceof Model model) {
+                return ObjModels.load(model, json);
+            }
+            return part;
         } catch (Exception e) {
             LOGGER.error("Failed to deserialize JSON (" + key + "): " + e.getMessage());
         }
