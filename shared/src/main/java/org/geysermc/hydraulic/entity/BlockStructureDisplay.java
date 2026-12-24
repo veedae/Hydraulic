@@ -2,14 +2,9 @@ package org.geysermc.hydraulic.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
-import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
-import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.PositionPath;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
@@ -128,34 +123,24 @@ public final class BlockStructureDisplay {
 
     private final class ShownBlock {
         private final BlockState state;
-        private final FallingBlockEntity shown;
+        private final ShownEntity<FallingBlockEntity> shown;
 
         private ShownBlock(BlockState state, Vec3 center) {
             this.state = state;
-            this.shown = new FallingBlockEntity(EntityTypes.FALLING_BLOCK, BlockStructureDisplay.this.entity.level());
-            this.shown.setNoGravity(true);
-            this.shown.setPos(bottom(center));
+            FallingBlockEntity block = new FallingBlockEntity(EntityTypes.FALLING_BLOCK, BlockStructureDisplay.this.entity.level());
+            this.shown = new ShownEntity<>(block, Block.getId(state), bottom(center));
         }
 
         private void show(ServerPlayer player) {
-            player.connection.send(new ClientboundAddEntityPacket(
-                    this.shown.getId(), this.shown.getUUID(), this.shown.getX(), this.shown.getY(), this.shown.getZ(), 0, 0,
-                    this.shown.getType(), Block.getId(this.state), Vec3.ZERO, 0
-            ));
-            player.connection.send(new ClientboundSetEntityDataPacket(this.shown.getId(), this.shown.getEntityData().getNonDefaultValues()));
+            this.shown.show(player);
         }
 
         private void hide(ServerPlayer player) {
-            player.connection.send(new ClientboundRemoveEntitiesPacket(this.shown.getId()));
+            this.shown.hide(player);
         }
 
         private void move(Vec3 center) {
-            Vec3 position = bottom(center);
-            if (!position.equals(this.shown.position())) {
-                this.shown.setPos(position);
-                var packet = new ClientboundEntityPositionSyncPacket(this.shown.getId(), PositionPath.of(position), 0, 0, false);
-                BlockStructureDisplay.this.players.forEach(player -> player.connection.send(packet));
-            }
+            this.shown.move(bottom(center), BlockStructureDisplay.this.players);
         }
 
         // The position of an entity is at its feet

@@ -117,6 +117,12 @@ Bedrock players and moves them along. Hydraulic does this for Create's contrapti
 [mixin](../shared/src/main/java/org/geysermc/hydraulic/mixin/create/AbstractContraptionEntityMixin.java), which also works
 for mods that can't depend on Hydraulic.
 
+## Items that lie in blocks
+
+Belts, pedestals and the like draw the items they hold with code. If the block entity implements
+[`ItemHolder`](../shared/src/main/java/org/geysermc/hydraulic/api/ItemHolder.java), Hydraulic shows them to Bedrock players
+as items that lie there, and moves them along. Hydraulic does this for Create's belts.
+
 ## Settings that are changed on the block
 
 Some blocks have settings that Java players change by clicking on a part of them, like the speed of a motor. If the block

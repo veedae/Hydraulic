@@ -5,11 +5,15 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "create.AbstractContraptionEntityMixin",
+    "create.BeltBlockEntityMixin",
+    "create.BeltHelperInvoker",
+    "create.BeltInventoryAccessor",
     "create.ContraptionAccessor",
     "create.FilteringBehaviourMixin",
     "create.ScrollOptionBehaviourAccessor",
     "create.ScrollValueBehaviourMixin",
     "create.SmartBlockEntityMixin",
+    "create.TransportedItemStackAccessor",
     "geckolib.AnimationTestMixin"
   ],
   "injectors": {
