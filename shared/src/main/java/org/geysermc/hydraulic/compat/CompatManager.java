@@ -6,6 +6,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
+import net.minecraft.commands.arguments.NbtPathArgument.NbtPath;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.geysermc.hydraulic.Constants;
@@ -50,7 +51,7 @@ public class CompatManager {
     private final Map<Identifier, MenuCompat> menus = new HashMap<>();
     private final Map<String, List<ActionCompat>> actions = new HashMap<>();
     private final Map<Identifier, List<PartCompat>> parts = new HashMap<>();
-    private final Map<Identifier, Map<String, Vec3>> items = new HashMap<>();
+    private final Map<Identifier, Map<NbtPath, Vec3>> items = new HashMap<>();
     private final Map<Identifier, ScreenLayout> screens = new HashMap<>();
     private final ModelFormats models = new ModelFormats();
 
@@ -139,13 +140,13 @@ public class CompatManager {
     /**
      * Gets where a block shows the items it holds.
      *
-     * @param block the ID of the block
-     * @return the places by the name the block saves the items with, or {@code null} if nothing says where the mod's
+     * @param block the ID of the block entity
+     * @return the places by the path to the items in the data of the block, or {@code null} if nothing says where the mod's
      *     blocks show their items
      */
     @Nullable
-    public Map<String, Vec3> items(@NotNull Identifier block) {
-        Map<String, Vec3> places = this.items.get(block);
+    public Map<NbtPath, Vec3> items(@NotNull Identifier block) {
+        Map<NbtPath, Vec3> places = this.items.get(block);
         if (places == null && this.items.keySet().stream().anyMatch(id -> id.getNamespace().equals(block.getNamespace()))) {
             return Map.of();
         }

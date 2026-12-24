@@ -61,7 +61,8 @@ Everything in it is optional.
     ]
   },
   "items": {
-    "examplemod:pedestal": { "Item": [0.5, 0.75, 0.5] }
+    "examplemod:pedestal": { "Item": [0.5, 1, 0.5] },
+    "examplemod:shelf": { "Books[0]": [0.75, 0, 0], "Books[1]": [0.25, 0, 0] }
   },
   "models": {
     "examplemod:backpack": {
@@ -92,8 +93,11 @@ is an example.
 
 **`items`** is where blocks show the items they hold, such as the one on a pedestal. Without it, Hydraulic shows the items of
 every block whose renderer draws some, on top of the block. With it, only the blocks in it show items.
-- The name is the one that the block entity sends the items to the client with, which `/data get block` usually shows too.
-- The position is in a block that faces north. Hydraulic turns it with the block.
+- The blocks are listed by the ID of their block entity, which `/data get block` shows as `id`.
+- The items are listed by the [path](https://minecraft.wiki/w/NBT_path) to them in what the block entity sends to the client,
+  which is usually what `/data get block` shows too.
+- The position goes from 0 to 1 in the shape of the block when it faces north, so a `y` of 1 is on top. Hydraulic turns it with
+  the block.
 
 **`models`** says how to write a model format that the mod adds in vanilla's, for models and block states with a
 `fabric:type`, a `loader` or, in block states for NeoForge, a `type`. `$backpackTexture` is replaced with that field of

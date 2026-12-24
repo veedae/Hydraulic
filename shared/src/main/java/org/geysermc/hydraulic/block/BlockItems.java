@@ -1,6 +1,8 @@
 package org.geysermc.hydraulic.block;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.DynamicOps;
+import net.minecraft.commands.arguments.NbtPathArgument.NbtPath;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -14,6 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.geysermc.hydraulic.HydraulicImpl;
 import org.jetbrains.annotations.NotNull;
@@ -32,6 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class BlockItems {
     private static final Vec3 CENTER = new Vec3(0.5, 0.5, 0.5);
+    private static final Vec3 TOP = new Vec3(0.5, 1, 0.5);
     private static final double SPREAD = 0.25;
     private static final int MAX_ITEMS = 9;
 
@@ -75,22 +79,23 @@ public final class BlockItems {
     public static Map<ItemStack, Vec3> find(@NotNull BlockEntity blockEntity, @NotNull CompoundTag tag) {
         Level level = blockEntity.getLevel();
         BlockState state = blockEntity.getBlockState();
+        VoxelShape shape = state.getShape(level, blockEntity.getBlockPos());
         DynamicOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
         Map<ItemStack, Vec3> items = new HashMap<>();
 
-        Map<String, Vec3> places = HydraulicImpl.instance().compat().items(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+        Map<NbtPath, Vec3> places = HydraulicImpl.instance().compat().items(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType()));
         if (places == null) {
             List<ItemStack> found = new ArrayList<>();
             // The tag can have the ID of the block, which looks like an item
             tag.values().forEach(value -> collect(value, ops, found));
             // Some blocks keep the item they were placed with
             found.removeIf(stack -> stack.is(state.getBlock().asItem()));
-            items.putAll(spread(found, top(state.getShape(level, blockEntity.getBlockPos()))));
+            items.putAll(spread(found, inside(shape, TOP)));
         } else {
-            places.forEach((name, place) -> {
+            places.forEach((path, place) -> {
                 List<ItemStack> found = new ArrayList<>();
-                collect(tag.get(name), ops, found);
-                items.putAll(spread(found, turn(place, state)));
+                get(path, tag).forEach(value -> collect(value, ops, found));
+                items.putAll(spread(found, inside(shape, turn(place, state))));
             });
         }
 
@@ -105,8 +110,17 @@ public final class BlockItems {
             case CompoundTag compound -> ItemStack.CODEC.parse(ops, compound).result().ifPresentOrElse(
                     items::add, () -> compound.values().forEach(value -> collect(value, ops, items))
             );
-            case null, default -> {
+            default -> {
             }
+        }
+    }
+
+    private static List<Tag> get(NbtPath path, Tag tag) {
+        try {
+            return path.get(tag);
+        } catch (CommandSyntaxException e) {
+            // There is nothing at the path
+            return List.of();
         }
     }
 
@@ -121,9 +135,10 @@ public final class BlockItems {
         return positions;
     }
 
-    private static Vec3 top(VoxelShape shape) {
-        AABB bounds = shape.isEmpty() ? new AABB(Vec3.ZERO, new Vec3(1, 1, 1)) : shape.bounds();
-        return bounds.getCenter().with(Direction.Axis.Y, bounds.maxY);
+    // Places are from 0 to 1 in the shape of the block, so they fit blocks that are smaller too
+    static Vec3 inside(VoxelShape shape, Vec3 place) {
+        AABB bounds = (shape.isEmpty() ? Shapes.block() : shape).bounds();
+        return bounds.getMinPosition().add(place.multiply(bounds.getXsize(), bounds.getYsize(), bounds.getZsize()));
     }
 
     // Compat folders describe blocks that face north

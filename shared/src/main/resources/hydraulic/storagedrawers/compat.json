@@ -1,0 +1,19 @@
+{
+  "items": {
+    "storagedrawers:framing_table": { "Input": [0.25, 1, 0.5], "Result": [0.75, 1, 0.5] },
+    "storagedrawers:fractional_drawers_2": { "Drawers.Items[0]": [0.5, 0.6, -0.1], "Drawers.Items[1]": [0.5, 0.1, -0.1] },
+    "storagedrawers:fractional_drawers_3": {
+      "Drawers.Items[0]": [0.5, 0.6, -0.1],
+      "Drawers.Items[1]": [0.75, 0.1, -0.1],
+      "Drawers.Items[2]": [0.25, 0.1, -0.1]
+    },
+    "storagedrawers:standard_drawers_1": { "Drawers[0]": [0.5, 0.3, -0.1] },
+    "storagedrawers:standard_drawers_2": { "Drawers[0]": [0.5, 0.6, -0.1], "Drawers[1]": [0.5, 0.1, -0.1] },
+    "storagedrawers:standard_drawers_4": {
+      "Drawers[0]": [0.75, 0.6, -0.1],
+      "Drawers[1]": [0.25, 0.6, -0.1],
+      "Drawers[2]": [0.75, 0.1, -0.1],
+      "Drawers[3]": [0.25, 0.1, -0.1]
+    }
+  }
+}

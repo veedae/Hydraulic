@@ -88,14 +88,14 @@
   },
   "items": {
     "create:basin": { "Inventory": [0.5, 0.2, 0.5], "InputItems": [0.5, 0.2, 0.5], "OutputItems": [0.5, 0.2, 0.5] },
-    "create:depot": { "HeldItem": [0.5, 0.8125, 0.5], "Inventory": [0.5, 0.8125, 0.5], "OutputBuffer": [0.5, 0.8125, 0.5] },
-    "create:item_drain": { "HeldItem": [0.5, 0.8125, 0.5] },
+    "create:depot": { "HeldItem": [0.5, 1, 0.5], "Inventory": [0.5, 1, 0.5], "OutputBuffer": [0.5, 1, 0.5] },
+    "create:item_drain": { "HeldItem": [0.5, 1, 0.5] },
     "create:mechanical_crafter": { "Stack": [0.5, 0.375, -0.125], "Inventory": [0.5, 0.375, -0.125] },
-    "create:mechanical_saw": { "Inventory": [0.5, 0.8125, 0.5] },
     "create:packager": { "HeldBox": [0.5, 0.125, 0.5] },
-    "create:placard": { "Item": [0.5, 0.375, 0.75] },
+    "create:placard": { "Item": [0.5, 0.5, 0.5] },
     "create:repackager": { "HeldBox": [0.5, 0.125, 0.5] },
-    "create:track_station": { "HeldItem": [0.5, 0.875, 0.5] },
-    "create:weighted_ejector": { "HeldItem": [0.5, 0.8125, 0.5] }
+    "create:saw": { "Inventory": [0.5, 1, 0.5] },
+    "create:track_station": { "HeldItem": [0.5, 1, 0.5] },
+    "create:weighted_ejector": { "HeldItem": [0.5, 1, 0.5] }
   }
 }
