@@ -7,6 +7,8 @@ import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.blockstate.Condition;
 
 import java.util.Arrays;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Checks which parts of a blockstate file apply to a block state.
@@ -30,6 +32,19 @@ public final class StateMatcher {
     }
 
     /**
+     * Gets the key of the variant that only has one state.
+     *
+     * @param state the block state
+     * @return the key, with every property of the state
+     */
+    @NotNull
+    public static String variant(@NotNull BlockState state) {
+        return state.getProperties().stream()
+                .map(property -> property.getName() + "=" + value(state, property))
+                .collect(Collectors.joining(","));
+    }
+
+    /**
      * Checks the condition of a multipart part.
      *
      * @param state the block state
@@ -43,6 +58,17 @@ public final class StateMatcher {
             case Condition.Match match -> matchesValue(value(state, match.key()), match.value().toString());
             default -> condition == Condition.NONE;
         };
+    }
+
+    /**
+     * Checks conditions that all have to be met, written the way they are in a multipart part.
+     *
+     * @param state the block state
+     * @param conditions the accepted values of each property
+     * @return whether every property has an accepted value
+     */
+    public static boolean matches(@NotNull BlockState state, @NotNull Map<String, String> conditions) {
+        return conditions.entrySet().stream().allMatch(condition -> matchesValue(value(state, condition.getKey()), condition.getValue()));
     }
 
     /**

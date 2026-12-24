@@ -13,6 +13,7 @@ import org.geysermc.event.Event;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.hydraulic.HydraulicImpl;
+import org.geysermc.hydraulic.block.BlockParts;
 import org.geysermc.hydraulic.block.ModelSize;
 import org.geysermc.hydraulic.pack.context.PackEventContext;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
@@ -126,6 +127,9 @@ public class PackManager {
 
         this.vanillaPack = MinecraftResourcePackReader.minecraft().readFromZipFile(this.getVanillaPath());
         this.modelProvider = createModelProvider(this.modPacks.values(), this.vanillaPack);
+        for (ModInfo mod : mods) {
+            new BlockParts(this.modPacks.get(mod.id()), this.modelProvider, this.hydraulic.compat(), new PackLogListener(LOGGER)).add();
+        }
 
         this.packConverters = new ArrayList<>(AssetConverters.converters(hydraulic.isDev()));
         this.packConverters.remove(AssetConverters.MODEL);

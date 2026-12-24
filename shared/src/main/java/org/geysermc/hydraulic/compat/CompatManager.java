@@ -48,6 +48,7 @@ public class CompatManager {
     private final Map<String, ModInfo> mods = new LinkedHashMap<>();
     private final Map<Identifier, MenuCompat> menus = new HashMap<>();
     private final Map<String, List<ActionCompat>> actions = new HashMap<>();
+    private final Map<Identifier, List<PartCompat>> parts = new HashMap<>();
     private final Map<Identifier, ScreenLayout> screens = new HashMap<>();
     private final ModelFormats models = new ModelFormats();
 
@@ -67,6 +68,7 @@ public class CompatManager {
                 CompatDefinition definition = load(folder.resolve(DEFINITION_FILE), CompatDefinition.CODEC, CompatDefinition.EMPTY);
                 definition.menus().forEach(this.menus::putIfAbsent);
                 this.actions.computeIfAbsent(mod.id(), id -> new ArrayList<>()).addAll(definition.actions());
+                definition.parts().forEach(this.parts::putIfAbsent);
                 this.models.add(definition.models());
                 load(folder.resolve(SCREENS_FILE), SCREENS_CODEC, Map.of()).forEach(this.screens::putIfAbsent);
             }
@@ -118,6 +120,17 @@ public class CompatManager {
     @NotNull
     public List<ActionCompat> actions(@NotNull String modId) {
         return this.actions.getOrDefault(modId, List.of());
+    }
+
+    /**
+     * Gets what a mod's code draws on top of a block.
+     *
+     * @param block the ID of the block
+     * @return the described parts, which are empty if there are none
+     */
+    @NotNull
+    public List<PartCompat> parts(@NotNull Identifier block) {
+        return this.parts.getOrDefault(block, List.of());
     }
 
     /**

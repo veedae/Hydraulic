@@ -1,0 +1,69 @@
+{
+  "parts": {
+    "create:belt": [
+      { "model": "create:block/belt/start", "y": 180, "when": { "part": "start", "slope": "horizontal", "casing": "false" } },
+      { "model": "create:block/belt/middle", "y": 180, "when": { "part": "middle|pulley", "slope": "horizontal", "casing": "false" } },
+      { "model": "create:block/belt/end", "y": 180, "when": { "part": "end", "slope": "horizontal", "casing": "false" } },
+      { "model": "create:block/belt/start", "when": { "part": "start", "slope": "horizontal", "casing": "true" } },
+      { "model": "create:block/belt/middle", "when": { "part": "middle|pulley", "slope": "horizontal", "casing": "true" } },
+      { "model": "create:block/belt/end", "when": { "part": "end", "slope": "horizontal", "casing": "true" } },
+      { "model": "create:block/belt/diagonal_start", "when": { "part": "start", "slope": "upward" } },
+      { "model": "create:block/belt/diagonal_middle", "when": { "part": "middle|pulley", "slope": "upward" } },
+      { "model": "create:block/belt/diagonal_end", "when": { "part": "end", "slope": "upward" } },
+      { "model": "create:block/belt/diagonal_end", "y": 180, "when": { "part": "start", "slope": "downward", "casing": "false" } },
+      { "model": "create:block/belt/diagonal_middle", "y": 180, "when": { "part": "middle|pulley", "slope": "downward", "casing": "false" } },
+      { "model": "create:block/belt/diagonal_start", "y": 180, "when": { "part": "end", "slope": "downward", "casing": "false" } },
+      { "model": "create:block/belt/diagonal_end", "when": { "part": "start", "slope": "downward", "casing": "true" } },
+      { "model": "create:block/belt/diagonal_middle", "when": { "part": "middle|pulley", "slope": "downward", "casing": "true" } },
+      { "model": "create:block/belt/diagonal_start", "when": { "part": "end", "slope": "downward", "casing": "true" } },
+      { "model": "create:block/belt/start", "x": 90, "y": 180, "when": { "part": "start", "slope": "vertical", "casing": "false", "facing": "south|east" } },
+      { "model": "create:block/belt/middle", "x": 90, "y": 180, "when": { "part": "middle|pulley", "slope": "vertical", "casing": "false", "facing": "south|east" } },
+      { "model": "create:block/belt/end", "x": 90, "y": 180, "when": { "part": "end", "slope": "vertical", "casing": "false", "facing": "south|east" } },
+      { "model": "create:block/belt/start", "x": 270, "y": 180, "when": { "part": "start", "slope": "vertical", "casing": "false", "facing": "north|west" } },
+      { "model": "create:block/belt/middle", "x": 270, "y": 180, "when": { "part": "middle|pulley", "slope": "vertical", "casing": "false", "facing": "north|west" } },
+      { "model": "create:block/belt/end", "x": 270, "y": 180, "when": { "part": "end", "slope": "vertical", "casing": "false", "facing": "north|west" } },
+      { "model": "create:block/belt/start", "y": 180, "z": 270, "when": { "part": "start", "slope": "sideways", "casing": "false" } },
+      { "model": "create:block/belt/middle", "y": 180, "z": 270, "when": { "part": "middle|pulley", "slope": "sideways", "casing": "false" } },
+      { "model": "create:block/belt/end", "y": 180, "z": 270, "when": { "part": "end", "slope": "sideways", "casing": "false" } },
+      { "model": "create:block/belt/pulley", "z": 90, "when": { "part": "!middle", "slope": "!sideways", "casing": "false" } },
+      { "model": "create:block/belt/pulley", "when": { "part": "!middle", "slope": "sideways", "casing": "false" } }
+    ],
+    "create:water_wheel": [
+      { "model": "create:block/water_wheel/wheel" }
+    ],
+    "create:encased_fan": [
+      { "model": "create:block/encased_fan/propeller", "x": 270 }
+    ],
+    "create:rope_pulley": [
+      { "model": "create:block/rope_pulley/rope_coil" },
+      { "model": "create:block/rope_pulley/pulley_magnet" }
+    ],
+    "create:andesite_encased_large_cogwheel": [
+      { "model": "create:block/large_cogwheel/shaftless" },
+      { "model": "create:block/shaft_half", "x": 90, "when": { "top_shaft": "true" } },
+      { "model": "create:block/shaft_half", "x": 270, "when": { "bottom_shaft": "true" } }
+    ],
+    "create:brass_encased_large_cogwheel": [
+      { "model": "create:block/large_cogwheel/shaftless" },
+      { "model": "create:block/shaft_half", "x": 90, "when": { "top_shaft": "true" } },
+      { "model": "create:block/shaft_half", "x": 270, "when": { "bottom_shaft": "true" } }
+    ],
+    "create:copper_backtank": [
+      { "model": "create:block/copper_backtank/block_cogs" },
+      { "model": "create:block/copper_backtank/block_shaft_input" }
+    ],
+    "create:netherite_backtank": [
+      { "model": "create:block/netherite_backtank/block_cogs" },
+      { "model": "create:block/netherite_backtank/block_shaft_input" }
+    ],
+    "create:peculiar_bell": [
+      { "model": "create:block/peculiar_bell" }
+    ],
+    "create:haunted_bell": [
+      { "model": "create:block/haunted_bell" }
+    ],
+    "create:powered_shaft": [
+      { "model": "create:block/powered_shaft" }
+    ]
+  }
+}

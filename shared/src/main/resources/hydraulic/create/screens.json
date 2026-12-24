@@ -1,0 +1,14 @@
+{
+  "create:schematic_table_menu": {
+    "menu": "com.zurrtum.create.content.schematics.table.SchematicTableMenu",
+    "slots": [ [ 21, 59 ], [ 166, 59 ] ],
+    "inventory": [ 38, 107 ],
+    "hotbar": [ 38, 165 ]
+  },
+  "create:toolbox_menu": {
+    "menu": "com.zurrtum.create.content.equipment.toolbox.ToolboxMenu",
+    "slots": [ [ 112, 31 ], [ 79, 37 ], [ 145, 37 ], [ 73, 70 ], [ 151, 70 ], [ 79, 103 ], [ 145, 103 ], [ 112, 109 ] ],
+    "inventory": [ 8, 165 ],
+    "hotbar": [ 8, 223 ]
+  }
+}

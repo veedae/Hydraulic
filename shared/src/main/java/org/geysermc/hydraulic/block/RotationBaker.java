@@ -36,6 +36,23 @@ public final class RotationBaker {
         return model.elements().stream().map(element -> bake(element, xTurns, yTurns)).toList();
     }
 
+    /**
+     * Bakes a variant rotation that also turns on Z, which happens after the others.
+     *
+     * @param model the stitched model, with a UV on every face
+     * @param x the variant X rotation
+     * @param y the variant Y rotation
+     * @param z the variant Z rotation
+     * @return the rotated elements
+     */
+    @NotNull
+    static List<Element> bake(@NotNull Model model, int x, int y, int z) {
+        Model turned = model.toBuilder().elements(bake(model, x, y)).build();
+        // Turning on Z is the same as lying the model down, turning it on Y and putting it back up
+        Model lying = turned.toBuilder().elements(bake(turned, 270, -z)).build();
+        return bake(lying, 90, 0);
+    }
+
     private static Element bake(Element element, int xTurns, int yTurns) {
         Map<CubeFace, ElementFace> faces = new EnumMap<>(CubeFace.class);
         element.faces().forEach((direction, face) -> {

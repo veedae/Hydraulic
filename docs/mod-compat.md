@@ -55,6 +55,11 @@ Everything in it is optional.
     { "name": "Open backpack", "payload": "examplemod:open_backpack" },
     { "name": "Next mode", "payload": "examplemod:change_mode", "data": "01" }
   ],
+  "parts": {
+    "examplemod:machine": [
+      { "model": "examplemod:block/machine_wheel", "x": 90, "when": { "powered": "true" } }
+    ]
+  },
   "models": {
     "examplemod:backpack": {
       "parent": "examplemod:block/backpack_base",
@@ -72,6 +77,15 @@ Everything in it is optional.
 sneaking, or with `/hydraulic actions`.
 - `payload` is the payload the Java client sends when the key is pressed.
 - `data` is the content of that payload in hexadecimal, for payloads that have any.
+
+**`parts`** adds what the mod's code draws on top of a block, like the moving parts of a machine. Without it, Hydraulic adds
+the parts that the block's item has and the block doesn't, so only blocks that still look incomplete need it.
+- `model` is the model of the part. Hydraulic shows it on top of the model from the block state, and turns it with the block.
+- `x`, `y` and `z` turn the part first, like in a block state.
+- `when` only shows the part in some states, like in a multipart block state.
+
+If the block has no model of its own, it's turned by its `facing` or `axis`. [`create`](../shared/src/main/resources/hydraulic/create)
+is an example.
 
 **`models`** says how to write a model format that the mod adds in vanilla's, for models and block states with a
 `fabric:type`, a `loader` or, in block states for NeoForge, a `type`. `$backpackTexture` is replaced with that field of
