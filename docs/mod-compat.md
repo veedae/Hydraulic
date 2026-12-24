@@ -109,6 +109,14 @@ such as those that need a block. Hydraulic saves the layout of these when a Bedr
 }
 ```
 
+## Entities that are made of blocks
+
+Elevators, ships and the like are drawn by code too. If the entity implements
+[`BlockStructure`](../shared/src/main/java/org/geysermc/hydraulic/api/BlockStructure.java), Hydraulic shows its blocks to
+Bedrock players and moves them along. Hydraulic does this for Create's contraptions with a
+[mixin](../shared/src/main/java/org/geysermc/hydraulic/mixin/create/AbstractContraptionEntityMixin.java), which also works
+for mods that can't depend on Hydraulic.
+
 ## Testing
 
 `./gradlew :fabric:runServer` starts a server with the test mod, whose compat folder is in `test/src/main/resources/hydraulic`.
