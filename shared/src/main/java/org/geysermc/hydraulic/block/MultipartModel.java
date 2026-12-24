@@ -63,16 +63,29 @@ public record MultipartModel(@NotNull Model model, @NotNull List<Condition> cond
     }
 
     /**
-     * Gets which bones of the model's geometry a state shows.
+     * Gets which elements of the model a state shows.
      *
      * @param state the block state
+     * @return whether each element is visible
+     */
+    @NotNull
+    public List<Boolean> visibleElements(@NotNull BlockState state) {
+        return this.conditions.stream().map(condition -> StateMatcher.matches(state, condition)).toList();
+    }
+
+    /**
+     * Gets when each bone of the model's geometry is visible.
+     *
+     * @param visible the visible properties of the block
      * @return the visibility of each bone, as Molang
      */
     @NotNull
-    public Map<String, String> boneVisibility(@NotNull BlockState state) {
+    Map<String, String> boneVisibility(@NotNull VisibleProperties visible) {
+        Map<Condition, String> molang = new HashMap<>();
         Map<String, String> visibility = new HashMap<>();
         for (int i = 0; i < this.conditions.size(); i++) {
-            visibility.put("bone_" + i, StateMatcher.matches(state, this.conditions.get(i)) ? "1" : "0");
+            visibility.put("bone_" + i, molang.computeIfAbsent(this.conditions.get(i),
+                    condition -> visible.condition(state -> StateMatcher.matches(state, condition))));
         }
         return visibility;
     }

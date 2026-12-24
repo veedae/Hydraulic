@@ -77,7 +77,14 @@ class MultipartModelTest {
     @Test
     void statesOnlyShowTheirParts() {
         BlockState state = Blocks.OAK_FENCE.defaultBlockState().setValue(FenceBlock.EAST, true);
-        assertEquals(Map.of("bone_0", "1", "bone_1", "0", "bone_2", "1"), cable().boneVisibility(state));
+        assertEquals(List.of(true, false, true), cable().visibleElements(state));
+
+        VisibleProperties visible = VisibleProperties.of(Blocks.OAK_FENCE, cable()::visibleElements);
+        assertEquals(Map.of(
+                "bone_0", "1",
+                "bone_1", "query.block_property('north') == true",
+                "bone_2", "query.block_property('east') == true"
+        ), cable().boneVisibility(visible));
     }
 
     @Test

@@ -24,7 +24,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.geysermc.geyser.api.block.custom.CustomBlockData;
-import org.geysermc.geyser.api.block.custom.CustomBlockPermutation;
 import org.geysermc.geyser.api.block.custom.CustomBlockState;
 import org.geysermc.geyser.api.block.custom.NonVanillaCustomBlockData;
 import org.geysermc.geyser.api.block.custom.component.BoxComponent;
@@ -75,11 +74,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 @AutoService(PackModule.class)
 public class BlockPackModule extends PackModule<BlockPackModule> {
-    private static final String STATE_CONDITION = "query.block_property('%s') == %s";
     // TODO: Use destructible_by_mining false for unbreakable blocks once Geyser's API supports it
     private static final float UNBREAKABLE_DESTROY_TIME = 1_000_000f;
     // Render methods without backface culling
@@ -345,6 +342,9 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 }
             }
 
+            StateDefinition stateDefinition = this.blockStates.get(blockLocation.toString());
+            Map<String, String> boneVisibility = stateDefinition == null || stateDefinition.multipart() == null ? null
+                    : stateDefinition.multipart().boneVisibility(visible);
             String renderMethod = renderMethods.getOrDefault(blockLocation.toString(), "opaque");
 
             // Calculate the base selection and collision boxes for the block
@@ -407,7 +407,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     componentsBuilder.geometry(GeometryComponent.builder()
                             .identifier(geoName)
                             .culling(DOUBLE_SIDED_RENDER_METHODS.contains(renderMethod) ? geometryCulling.get(geometryKey) : null)
-                            .boneVisibility(definition.boneVisibility())
+                            .boneVisibility(boneVisibility)
                             .build());
                 } else if (Arrays.stream(Direction.values()).allMatch(direction -> state.skipRendering(state, direction))) {
                     // Java hides every face against the same block (e.g. glass), which needs a culling rule full_block ignores
@@ -504,12 +504,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
             CustomBlockComponents baseComponents = componentsBuilder.build();
             builder.components(baseComponents);
-            builder.permutations(stateComponents.entrySet().stream()
-                    .map(entry -> new CustomBlockPermutation(
-                            ComponentDifferences.of(entry.getValue(), baseComponents),
-                            condition(entry.getKey(), visible.properties())
-                    ))
-                    .toList());
+            builder.permutations(Permutations.of(visible, stateComponents, baseComponents));
 
             CustomBlockData blockData = builder.build();
             try {
@@ -570,19 +565,6 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     }
 
     /**
-     * Gets the Molang condition for the permutation of a block state.
-     */
-    @NotNull
-    private static String condition(@NotNull BlockState state, @NotNull List<Property<?>> properties) {
-        return properties.stream()
-                .map(property -> {
-                    String value = StateMatcher.value(state, property);
-                    return String.format(STATE_CONDITION, property.getName(), property instanceof EnumProperty<?> ? "'" + value + "'" : value);
-                })
-                .collect(Collectors.joining(" && "));
-    }
-
-    /**
      * Gets everything that can differ between the Bedrock permutations of two block states.
      */
     @NotNull
@@ -591,7 +573,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         BlockGetter level = new SingletonBlockGetter(state);
         return new Look(
                 definition == null ? null : definition.variants(),
-                definition == null ? null : definition.boneVisibility(),
+                definition == null ? null : definition.visibleElements(),
                 state.getShape(level, BlockPos.ZERO).toAabbs(),
                 state.getCollisionShape(level, BlockPos.ZERO).toAabbs(),
                 state.getLightEmission(),
@@ -612,7 +594,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         MultipartModel multipart = definition.multipart();
         if (multipart != null) {
             Variant variant = Variant.builder().model(multipart.model().key()).build();
-            return new ModelDefinition(multipart.model(), multipart.model().key(), List.of(variant), multipart.boneVisibility(state));
+            return new ModelDefinition(multipart.model(), multipart.model().key(), List.of(variant), multipart.visibleElements(state));
         }
 
         // Check if we have a variant match
@@ -914,7 +896,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         return box;
     }
 
-    private record Look(@Nullable List<Variant> variants, @Nullable Map<String, String> boneVisibility, @NotNull List<AABB> shape,
+    private record Look(@Nullable List<Variant> variants, @Nullable List<Boolean> visibleElements, @NotNull List<AABB> shape,
                         @NotNull List<AABB> collision, int light, boolean hidesFaces) {
     }
 }
