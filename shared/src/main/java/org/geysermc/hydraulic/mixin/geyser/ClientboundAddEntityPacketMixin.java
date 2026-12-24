@@ -27,11 +27,11 @@ public class ClientboundAddEntityPacketMixin implements JavaEntityTypeHolder {
     private EntityType hydraulic$rememberType(int javaTypeId) {
         this.hydraulic$javaTypeId = javaTypeId;
 
-        if (javaTypeId < 0 || CustomEntityTypes.isCustom(javaTypeId)) {
+        if (javaTypeId < 0) {
             return CustomEntityTypes.PLACEHOLDER;
         }
 
-        return EntityType.from(javaTypeId);
+        return CustomEntityTypes.isCustom(javaTypeId) ? CustomEntityTypes.vanillaType(javaTypeId) : EntityType.from(javaTypeId);
     }
 
     @Override

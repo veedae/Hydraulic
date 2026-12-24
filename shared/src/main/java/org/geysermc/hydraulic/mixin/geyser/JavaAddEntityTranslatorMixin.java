@@ -27,14 +27,7 @@ public class JavaAddEntityTranslatorMixin {
     )
     private GeyserEntityType hydraulic$resolveCustomType(EntityType vanilla, GeyserSession session, ClientboundAddEntityPacket packet) {
         int javaTypeId = CustomEntityTypes.javaTypeId(session.javaUuid(), packet.getEntityId(), packet);
-        if (!CustomEntityTypes.isCustom(javaTypeId)) {
-            return GeyserEntityType.of(vanilla);
-        }
-
-        GeyserEntityType custom = CustomEntityTypes.byJavaId(javaTypeId);
-        // Falling back to the placeholder lets the translator report it as unregistered rather
-        // than silently spawning the wrong entity.
-        return custom != null ? custom : GeyserEntityType.of(vanilla);
+        return CustomEntityTypes.isCustom(javaTypeId) ? CustomEntityTypes.byJavaId(javaTypeId) : GeyserEntityType.of(vanilla);
     }
 
     @Redirect(

@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.hydraulic.entity.CustomEntityTypes;
 import org.spongepowered.asm.mixin.Mixin;
@@ -32,10 +32,10 @@ public class ServerEntityMixin {
             return packet;
         }
 
-        CustomEntityTypes.spawned(player.getUUID(), add.getId(), javaTypeId);
+        EntityType<?> vanilla = CustomEntityTypes.spawned(player.getUUID(), add.getId(), javaTypeId);
         return new ClientboundAddEntityPacket(
                 add.getId(), add.getUUID(), add.getX(), add.getY(), add.getZ(), add.getXRot(), add.getYRot(),
-                EntityTypes.ALLAY, add.getData(), add.getMovement(), add.getYHeadRot()
+                vanilla, add.getData(), add.getMovement(), add.getYHeadRot()
         );
     }
 }

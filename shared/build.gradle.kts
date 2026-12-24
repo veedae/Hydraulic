@@ -64,6 +64,10 @@ dependencies {
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.mojava)
+    testImplementation(libs.geyser.core) {
+        exclude(group = "io.netty")
+        exclude(group = "io.netty.incubator")
+    }
     testRuntimeOnly(libs.geyser.api)
     testRuntimeOnly(libs.junit.launcher)
 }

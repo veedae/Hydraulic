@@ -9,6 +9,7 @@
     "minecraft.EntityInvoker",
     "minecraft.ServerCommonPacketListenerImplMixin",
     "minecraft.ServerConfigurationPacketListenerImplMixin",
+    "minecraft.ServerEntityMixin",
     "minecraft.ServerGamePacketListenerImplMixin",
     "minecraft.ServerPlayerMixin",
     "minecraft.ServerWatchdogMixin",
