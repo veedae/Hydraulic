@@ -106,9 +106,10 @@ the original, and `$state.x` with the `x` inside its `state`.
 ### `screens.json`
 
 Menus get a Bedrock screen that looks like their Java one when Hydraulic can read it from the mod's client code. It also
-has to know where the slots are, which it finds by creating the menu once. Some menus can only be created by opening them,
-such as those that need a block. Hydraulic saves the layout of these when a Bedrock player first opens them, in
-`config/hydraulic/compat/<mod id>/screens.json`, and uses it after a restart. Ship that file to have the screen right away:
+has to know where the slots are, which it finds by creating the menus of the mod and its blocks when the server starts. Some
+menus need more than that, such as those of items. Hydraulic saves the layout of these when a Bedrock player first opens
+them, in `config/hydraulic/compat/<mod id>/screens.json`, and uses it after a restart. Ship that file to have the screen
+right away:
 
 ```json
 {

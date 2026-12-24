@@ -2,17 +2,13 @@ package org.geysermc.hydraulic.menu.screen;
 
 import com.google.auto.service.AutoService;
 import com.google.gson.JsonObject;
-import com.mojang.authlib.GameProfile;
 import net.kyori.adventure.key.Key;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ClientInformation;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import org.geysermc.conduit.ConduitContext;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineResourcePacksEvent;
-import org.geysermc.hydraulic.HydraulicImpl;
+import org.geysermc.hydraulic.compat.CompatManager;
 import org.geysermc.hydraulic.menu.MenuLayout;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.pack.context.PackEventContext;
@@ -28,7 +24,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -36,8 +32,6 @@ import java.util.stream.Stream;
  */
 @AutoService(PackModule.class)
 public class MenuScreenPackModule extends PackModule<MenuScreenPackModule> {
-    private static final GameProfile MENU_PLAYER = new GameProfile(UUID.nameUUIDFromBytes("Hydraulic".getBytes()), "Hydraulic");
-
     private final Map<String, List<MenuScreen>> screens = new HashMap<>();
 
     public MenuScreenPackModule() {
@@ -47,8 +41,12 @@ public class MenuScreenPackModule extends PackModule<MenuScreenPackModule> {
     }
 
     private void findScreens(@NotNull PackEventContext<GeyserDefineResourcePacksEvent, MenuScreenPackModule> context) {
-        List<Identifier> types = Stream.concat(BuiltInRegistries.MENU.keySet().stream(), context.hydraulic().compat().screens().stream())
-                .filter(type -> type.getNamespace().equals(context.mod().namespace()))
+        String namespace = context.mod().namespace();
+        CompatManager compat = context.hydraulic().compat();
+        Map<Identifier, AbstractContainerMenu> menus = new MenuCreator(context.hydraulic().server()).create(namespace);
+        List<Identifier> types = Stream.of(BuiltInRegistries.MENU.keySet(), compat.screens(), menus.keySet())
+                .flatMap(Set::stream)
+                .filter(type -> type.getNamespace().equals(namespace))
                 .distinct()
                 .toList();
         ConduitContext code = types.isEmpty() ? null : context.modCode();
@@ -60,7 +58,7 @@ public class MenuScreenPackModule extends PackModule<MenuScreenPackModule> {
         try (code) {
             ScreenScanner scanner = new ScreenScanner(code, context.logger());
             for (Identifier type : types) {
-                MenuScreen screen = findScreen(context.hydraulic(), scanner, type);
+                MenuScreen screen = findScreen(scanner, type, menus.get(type), compat.screen(type));
                 if (screen != null) {
                     MenuScreens.add(screen);
                     found.add(screen);
@@ -72,12 +70,8 @@ public class MenuScreenPackModule extends PackModule<MenuScreenPackModule> {
     }
 
     @Nullable
-    private static MenuScreen findScreen(@NotNull HydraulicImpl hydraulic, @NotNull ScreenScanner scanner, @NotNull Identifier type) {
-        AbstractContainerMenu menu = createMenu(hydraulic.server(), type);
-        ScreenLayout layout = hydraulic.compat().screen(type);
-        if (layout == null && menu != null) {
-            layout = ScreenLayout.of(menu);
-        }
+    private static MenuScreen findScreen(@NotNull ScreenScanner scanner, @NotNull Identifier type, @Nullable AbstractContainerMenu menu, @Nullable ScreenLayout known) {
+        ScreenLayout layout = menu == null ? known : ScreenLayout.of(menu);
         if (layout == null) {
             MenuScreens.addUnknown(type);
             return null;
@@ -85,21 +79,6 @@ public class MenuScreenPackModule extends PackModule<MenuScreenPackModule> {
 
         ScreenBackground background = layout.slots().size() > MenuLayout.MAX_CELLS ? null : scanner.background(layout.menu(), menu);
         return background == null ? null : new MenuScreen(type, background, layout);
-    }
-
-    /**
-     * Creates a menu to see what is in it.
-     *
-     * @return the menu, or {@code null} if it needs something to be opened from, such as a block
-     */
-    @Nullable
-    private static AbstractContainerMenu createMenu(@NotNull MinecraftServer server, @NotNull Identifier type) {
-        try {
-            ServerPlayer player = new ServerPlayer(server, server.overworld(), MENU_PLAYER, ClientInformation.createDefault());
-            return BuiltInRegistries.MENU.getOptional(type).map(menu -> menu.create(0, player.getInventory())).orElse(null);
-        } catch (RuntimeException e) {
-            return null;
-        }
     }
 
     private void postProcess(@NotNull PackPostProcessContext<MenuScreenPackModule> context) {

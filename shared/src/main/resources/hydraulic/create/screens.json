@@ -1,9 +1,75 @@
 {
+  "create:attribute_filter_menu": {
+    "menu": "com.zurrtum.create.content.logistics.filter.AttributeFilterMenu",
+    "slots": [ [ 16, 27 ], [ 16, 62 ] ],
+    "inventory": [ 51, 107 ],
+    "hotbar": [ 51, 165 ]
+  },
+  "create:blueprint_menu": {
+    "menu": "com.zurrtum.create.content.equipment.blueprint.BlueprintMenu",
+    "slots": [
+      [ 29, 21 ], [ 47, 21 ], [ 65, 21 ], [ 29, 39 ], [ 47, 39 ], [ 65, 39 ], [ 123, 40 ], [ 29, 57 ], [ 47, 57 ],
+      [ 65, 57 ], [ 135, 57 ]
+    ],
+    "inventory": [ 8, 131 ],
+    "hotbar": [ 8, 189 ]
+  },
+  "create:factory_panel_set_item_menu": {
+    "menu": "com.zurrtum.create.content.logistics.factoryBoard.FactoryPanelSetItemMenu",
+    "slots": [ [ 74, 28 ] ],
+    "inventory": [ 13, 112 ],
+    "hotbar": [ 13, 170 ]
+  },
+  "create:filter_menu": {
+    "menu": "com.zurrtum.create.content.logistics.filter.FilterMenu",
+    "slots": [
+      [ 23, 25 ], [ 41, 25 ], [ 59, 25 ], [ 77, 25 ], [ 95, 25 ], [ 113, 25 ], [ 131, 25 ], [ 149, 25 ], [ 167, 25 ],
+      [ 23, 43 ], [ 41, 43 ], [ 59, 43 ], [ 77, 43 ], [ 95, 43 ], [ 113, 43 ], [ 131, 43 ], [ 149, 43 ], [ 167, 43 ]
+    ],
+    "inventory": [ 38, 121 ],
+    "hotbar": [ 38, 179 ]
+  },
+  "create:linked_controller_menu": {
+    "menu": "com.zurrtum.create.content.redstone.link.controller.LinkedControllerMenu",
+    "slots": [
+      [ 12, 34 ], [ 36, 34 ], [ 60, 34 ], [ 84, 34 ], [ 119, 34 ], [ 143, 34 ], [ 12, 52 ], [ 36, 52 ], [ 60, 52 ],
+      [ 84, 52 ], [ 119, 52 ], [ 143, 52 ]
+    ],
+    "inventory": [ 8, 131 ],
+    "hotbar": [ 8, 189 ]
+  },
+  "create:package_filter_menu": {
+    "menu": "com.zurrtum.create.content.logistics.filter.PackageFilterMenu",
+    "slots": [],
+    "inventory": [ 40, 101 ],
+    "hotbar": [ 40, 159 ]
+  },
+  "create:package_port_menu": {
+    "menu": "com.zurrtum.create.content.logistics.packagePort.PackagePortMenu",
+    "slots": [
+      [ 27, 9 ], [ 45, 9 ], [ 63, 9 ], [ 81, 9 ], [ 99, 9 ], [ 117, 9 ], [ 135, 9 ], [ 153, 9 ], [ 171, 9 ],
+      [ 27, 27 ], [ 45, 27 ], [ 63, 27 ], [ 81, 27 ], [ 99, 27 ], [ 117, 27 ], [ 135, 27 ], [ 153, 27 ], [ 171, 27 ]
+    ],
+    "inventory": [ 38, 108 ],
+    "hotbar": [ 38, 166 ]
+  },
+  "create:redstone_requester_menu": {
+    "menu": "com.zurrtum.create.content.logistics.redstoneRequester.RedstoneRequesterMenu",
+    "slots": [ [ 27, 28 ], [ 47, 28 ], [ 67, 28 ], [ 87, 28 ], [ 107, 28 ], [ 127, 28 ], [ 147, 28 ], [ 167, 28 ], [ 187, 28 ] ],
+    "inventory": [ 5, 142 ],
+    "hotbar": [ 5, 200 ]
+  },
   "create:schematic_table_menu": {
     "menu": "com.zurrtum.create.content.schematics.table.SchematicTableMenu",
     "slots": [ [ 21, 59 ], [ 166, 59 ] ],
     "inventory": [ 38, 107 ],
     "hotbar": [ 38, 165 ]
+  },
+  "create:schematicannon_menu": {
+    "menu": "com.zurrtum.create.content.schematics.cannon.SchematicannonMenu",
+    "slots": [ [ 15, 19 ], [ 134, 19 ], [ 174, 19 ], [ 15, 65 ], [ 171, 65 ] ],
+    "inventory": [ 37, 161 ],
+    "hotbar": [ 37, 219 ]
   },
   "create:toolbox_menu": {
     "menu": "com.zurrtum.create.content.equipment.toolbox.ToolboxMenu",
