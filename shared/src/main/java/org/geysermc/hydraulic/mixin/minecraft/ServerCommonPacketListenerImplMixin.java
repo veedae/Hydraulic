@@ -2,15 +2,18 @@ package org.geysermc.hydraulic.mixin.minecraft;
 
 import io.netty.channel.ChannelFutureListener;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundEvent;
@@ -55,7 +58,7 @@ public abstract class ServerCommonPacketListenerImplMixin {
     }
 
     /**
-     * Geyser doesn't know the packets that mods add to the game's own protocols
+     * Geyser doesn't know the packets that mods add to the game's own protocols, or their particles
      */
     @Inject(
             method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V",
@@ -63,7 +66,10 @@ public abstract class ServerCommonPacketListenerImplMixin {
             cancellable = true
     )
     private void hydraulic$dropUnknown(Packet<?> packet, ChannelFutureListener listener, CallbackInfo ci) {
-        if (!packet.type().id().getNamespace().equals("minecraft") && this.hydraulic$isBedrock()) {
+        Identifier id = packet instanceof ClientboundLevelParticlesPacket particles
+                ? BuiltInRegistries.PARTICLE_TYPE.getKey(particles.particle().getType())
+                : packet.type().id();
+        if (id != null && !id.getNamespace().equals("minecraft") && this.hydraulic$isBedrock()) {
             ci.cancel();
         }
     }
