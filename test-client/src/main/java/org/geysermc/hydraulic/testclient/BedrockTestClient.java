@@ -295,6 +295,14 @@ public final class BedrockTestClient implements AutoCloseable {
                     initialized.setRuntimeEntityId(runtimeEntityId);
                     session.sendPacket(initialized);
                 }
+                // The server sends no chunks or entities to dead players
+                case UpdateAttributesPacket update when update.getRuntimeEntityId() == runtimeEntityId && this.isDead(update) -> {
+                    RespawnPacket respawn = new RespawnPacket();
+                    respawn.setRuntimeEntityId(runtimeEntityId);
+                    respawn.setPosition(Vector3f.ZERO);
+                    respawn.setState(RespawnPacket.State.CLIENT_READY);
+                    session.sendPacket(respawn);
+                }
                 case ItemComponentPacket items -> session.getPeer().getCodecHelper().setItemDefinitions(
                         SimpleDefinitionRegistry.<ItemDefinition>builder().addAll(items.getItems()).build());
                 case NetworkStackLatencyPacket latency when latency.isFromServer() -> {
@@ -311,6 +319,10 @@ public final class BedrockTestClient implements AutoCloseable {
                 default -> {
                 }
             }
+        }
+
+        private boolean isDead(UpdateAttributesPacket update) {
+            return update.getAttributes().stream().anyMatch(attribute -> attribute.getName().equals("minecraft:health") && attribute.getValue() <= 0);
         }
 
         private void answerPacks(ResourcePackClientResponsePacket.Status status) {
