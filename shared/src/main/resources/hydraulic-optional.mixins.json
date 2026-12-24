@@ -18,6 +18,7 @@
     "create.GlobalStationAccessor",
     "create.InstructionInvoker",
     "create.InventorySummaryMixin",
+    "create.PackageEntityMixin",
     "create.PackageOrderRequestPacketAccessor",
     "create.ScrollOptionBehaviourAccessor",
     "create.ScrollValueBehaviourMixin",

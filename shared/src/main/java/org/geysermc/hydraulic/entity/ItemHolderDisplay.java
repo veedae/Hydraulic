@@ -1,6 +1,7 @@
 package org.geysermc.hydraulic.entity;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -8,11 +9,13 @@ import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.hydraulic.api.ItemHolder;
@@ -27,11 +30,12 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Shows the items that lie in the blocks around a Bedrock player, with an item that doesn't fall for each of them.
+ * Shows the items that blocks and entities around a Bedrock player hold, with an item that doesn't fall for each of them.
  * They only exist for the player, not in the world.
  */
 public final class ItemHolderDisplay {
     private static final int CHUNK_RADIUS = 2;
+    private static final int ENTITY_RADIUS = SectionPos.sectionToBlockCoord(CHUNK_RADIUS);
     private static final int MAX_ITEMS = 256;
     private static final int TICKS_BETWEEN_UPDATES = 2;
 
@@ -106,6 +110,10 @@ public final class ItemHolderDisplay {
                     itemsAround.putAll(blockEntity instanceof ItemHolder holder ? holder.shownItems() : this.received.getOrDefault(blockEntity, Map.of()));
                 }
             }
+        }
+        AABB area = AABB.ofSize(this.player.position(), ENTITY_RADIUS * 2, ENTITY_RADIUS * 2, ENTITY_RADIUS * 2);
+        for (Entity entity : level.getEntities(this.player, area, ItemHolder.class::isInstance)) {
+            itemsAround.putAll(((ItemHolder) entity).shownItems());
         }
         return itemsAround;
     }

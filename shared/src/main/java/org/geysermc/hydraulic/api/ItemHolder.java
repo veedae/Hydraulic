@@ -7,15 +7,15 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Map;
 
 /**
- * A block entity that shows items in the world, such as a conveyor belt. Bedrock can't run the code that draws them, so
- * Hydraulic shows them as items that lie there.
+ * A block entity or an entity that shows items in the world, such as a conveyor belt. Bedrock can't run the code that
+ * draws them, so Hydraulic shows them as items that lie there.
  *
- * <p>Mods can implement this on their block entity.</p>
+ * <p>Mods can implement this on their block entity or entity.</p>
  */
 public interface ItemHolder {
     /**
-     * Gets the items to show. This is called often while a Bedrock player is close, so the block entity should return
-     * the same stacks for as long as it holds them.
+     * Gets the items to show. This is called often while a Bedrock player is close, so it should return the same
+     * stacks for as long as it holds them.
      *
      * @return the items, by where they are in the world
      */
