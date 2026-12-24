@@ -33,6 +33,7 @@ import org.geysermc.pack.converter.type.model.ModelStitcher;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.ResourcePack;
+import team.unnamed.creative.base.Writable;
 import team.unnamed.creative.item.*;
 import team.unnamed.creative.item.tint.ConstantTintSource;
 import team.unnamed.creative.item.tint.GrassTintSource;
@@ -44,12 +45,15 @@ import team.unnamed.creative.texture.Texture;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 @AutoService(PackModule.class)
 public class ItemPackModule extends TexturePackModule<ItemPackModule> {
     private final Set<Identifier> itemsWith2dIcon = new LinkedHashSet<>();
     private final Set<Identifier> handheldItems = new LinkedHashSet<>();
     private final Map<String, String> itemBuiltinTexture = new HashMap<>();
+    private final Map<String, Key> itemModels = new HashMap<>();
     private final Map<String, List<Integer>> itemTints = new HashMap<>();
     private final Set<String> bakedIcons = new HashSet<>();
     private BufferedImage grassColormap;
@@ -64,6 +68,7 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
     private void handleModel(@NotNull PackPreProcessContext<ItemPackModule> context, ItemModel itemModel, Identifier itemLocation) {
         if (itemModel instanceof ReferenceItemModel referenceModel) {
             Key modelKey = referenceModel.model();
+            this.itemModels.put(itemLocation.toString(), modelKey);
             Model model = context.modelProvider().model(modelKey);
             if (model == null) {
                 context.logger().debug("Could not resolve model {} for item {}", modelKey, itemLocation);
@@ -142,7 +147,7 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
         for (Item item : items) {
             Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item);
 
-            Model baseModel = context.modelProvider().model(Key.key(itemLocation.getNamespace(), "item/" + itemLocation.getPath()));
+            Model baseModel = this.itemModel(context.modelProvider(), itemLocation);
             if (baseModel == null) {
                 continue;
             }
@@ -154,6 +159,10 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
 
             List<ModelTexture> layers = model.textures().layers();
             if (layers == null || layers.isEmpty()) {
+                // The model of a block is its icon
+                if (!(item instanceof BlockItem) && !model.elements().isEmpty()) {
+                    this.bakedIcons.add(itemLocation.toString());
+                }
                 continue;
             }
 
@@ -180,7 +189,7 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
         for (Item item : items) {
             Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item);
 
-            Model baseModel = assets.model(Key.key(itemLocation.getNamespace(), "item/" + itemLocation.getPath()));
+            Model baseModel = this.itemModel(context.modelProvider(), itemLocation);
             if (baseModel == null) {
                 if (!(item instanceof BlockItem)) {
                     context.logger().warn("Item {} has no item model, skipping", itemLocation);
@@ -191,17 +200,9 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
             Model model = new ModelStitcher(context.modelProvider(), baseModel, packLogListener).stitch();
 
             List<ModelTexture> layers = model.textures().layers();
-            if (layers == null || layers.isEmpty()) {
-                // Don't warn if a block as they can use the block model
-                if (!(item instanceof BlockItem)) {
-                    context.logger().warn("Item {} has no layer0 texture, skipping", itemLocation);
-                }
-
-                continue;
-            }
-
+            boolean flat = layers != null && !layers.isEmpty();
             if (this.bakedIcons.contains(itemLocation.toString())) {
-                byte[] icon = bake(assets, layers, this.itemTints.getOrDefault(itemLocation.toString(), List.of()));
+                byte[] icon = flat ? bake(assets, layers, this.itemTints.getOrDefault(itemLocation.toString(), List.of())) : render(assets, model);
                 if (icon != null) {
                     String path = "textures/items/" + context.mod().id() + "/baked/" + itemLocation.getPath();
                     bedrockPack.addExtraFile(icon, path + ".png");
@@ -209,6 +210,15 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
                     continue;
                 }
                 context.logger().warn("Could not bake the icon of {}", itemLocation);
+            }
+
+            if (!flat) {
+                // Don't warn if a block as they can use the block model
+                if (!(item instanceof BlockItem)) {
+                    context.logger().warn("Item {} has no layer0 texture, skipping", itemLocation);
+                }
+
+                continue;
             }
 
             ModelTexture layer0 = layers.getFirst();
@@ -233,23 +243,58 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
     private static byte[] bake(@NotNull ResourcePack assets, @NotNull List<ModelTexture> layers, @NotNull List<Integer> tints) {
         List<byte[]> images = new ArrayList<>(layers.size());
         for (ModelTexture layer : layers) {
-            Key key = layer.key();
-            byte[] image = null;
-            if (key != null && key.namespace().equals(Key.MINECRAFT_NAMESPACE)) {
-                image = VanillaModels.texture(key.value());
-            } else if (key != null) {
-                Texture texture = assets.texture(Key.key(key.namespace(), key.value().endsWith(".png") ? key.value() : key.value() + ".png"));
-                try {
-                    image = texture == null ? null : texture.data().toByteArray();
-                } catch (IOException ignored) {
-                }
-            }
+            byte[] image = image(assets, layer);
             if (image == null) {
                 return null;
             }
             images.add(image);
         }
         return ItemIcons.bake(images, tints);
+    }
+
+    @Nullable
+    private static byte[] render(@NotNull ResourcePack assets, @NotNull Model model) {
+        try {
+            return ImageUtil.toPng(ItemRenderer.render(model, images(assets)));
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static Function<ModelTexture, BufferedImage> images(@NotNull ResourcePack assets) {
+        return texture -> {
+            byte[] image = image(assets, texture);
+            return image == null ? null : ImageUtil.read(Writable.bytes(image));
+        };
+    }
+
+    @Nullable
+    private static byte[] image(@NotNull ResourcePack assets, @NotNull ModelTexture layer) {
+        Key key = layer.key();
+        if (key == null) {
+            return null;
+        }
+        if (key.namespace().equals(Key.MINECRAFT_NAMESPACE)) {
+            return VanillaModels.texture(key.value());
+        }
+
+        Texture texture = assets.texture(Key.key(key.namespace(), key.value().endsWith(".png") ? key.value() : key.value() + ".png"));
+        try {
+            return texture == null ? null : texture.data().toByteArray();
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    @Nullable
+    private Model itemModel(@NotNull ModelStitcher.Provider provider, @NotNull Identifier item) {
+        Key usual = Key.key(item.getNamespace(), "item/" + item.getPath());
+        // Mods that draw an item in parts have a folder for them
+        Key firstPart = Key.key(usual.namespace(), usual.value() + "/item");
+        return Stream.of(usual, this.itemModels.getOrDefault(item.toString(), usual), firstPart)
+                .map(provider::model)
+                .filter(Objects::nonNull)
+                .findFirst().orElse(null);
     }
 
     @Override
