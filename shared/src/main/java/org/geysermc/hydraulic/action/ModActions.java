@@ -19,6 +19,7 @@ import org.geysermc.hydraulic.Constants;
 import org.geysermc.hydraulic.HydraulicImpl;
 import org.geysermc.hydraulic.compat.ActionCompat;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
+import org.geysermc.hydraulic.util.FormatUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -97,7 +98,7 @@ public class ModActions {
             if (described.isEmpty()) {
                 described = payloads.keySet().stream()
                         .filter(id -> id.getNamespace().equals(mod.namespace()))
-                        .map(id -> new ActionCompat(readableName(id), id, new byte[0]))
+                        .map(id -> new ActionCompat(FormatUtil.readableName(id.getPath()), id, new byte[0]))
                         .toList();
             }
 
@@ -128,14 +129,5 @@ public class ModActions {
         } catch (RuntimeException e) {
             return null;
         }
-    }
-
-    /**
-     * Turns {@code open_backpack} into {@code Open backpack}.
-     */
-    @NotNull
-    private static String readableName(@NotNull Identifier id) {
-        String path = id.getPath();
-        return Character.toUpperCase(path.charAt(0)) + path.substring(1).replaceAll("[_/.-]", " ");
     }
 }

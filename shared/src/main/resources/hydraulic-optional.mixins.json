@@ -6,6 +6,10 @@
   "mixins": [
     "create.AbstractContraptionEntityMixin",
     "create.ContraptionAccessor",
+    "create.FilteringBehaviourMixin",
+    "create.ScrollOptionBehaviourAccessor",
+    "create.ScrollValueBehaviourMixin",
+    "create.SmartBlockEntityMixin",
     "geckolib.AnimationTestMixin"
   ],
   "injectors": {

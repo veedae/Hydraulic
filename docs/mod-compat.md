@@ -117,6 +117,13 @@ Bedrock players and moves them along. Hydraulic does this for Create's contrapti
 [mixin](../shared/src/main/java/org/geysermc/hydraulic/mixin/create/AbstractContraptionEntityMixin.java), which also works
 for mods that can't depend on Hydraulic.
 
+## Settings that are changed on the block
+
+Some blocks have settings that Java players change by clicking on a part of them, like the speed of a motor. If the block
+entity implements [`BlockSettings`](../shared/src/main/java/org/geysermc/hydraulic/api/BlockSettings.java), Bedrock players
+get a form with them when they use the block while sneaking, without holding an item. Hydraulic does this for Create's
+machines, whose filters are chosen from the player's inventory.
+
 ## Testing
 
 `./gradlew :fabric:runServer` starts a server with the test mod, whose compat folder is in `test/src/main/resources/hydraulic`.

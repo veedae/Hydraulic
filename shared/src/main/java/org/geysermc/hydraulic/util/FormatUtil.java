@@ -1,6 +1,7 @@
 package org.geysermc.hydraulic.util;
 
 import java.time.Duration;
+import java.util.Locale;
 
 public class FormatUtil {
     /**
@@ -28,5 +29,16 @@ public class FormatUtil {
      */
     public static String humanReadableFormat(long ms) {
         return humanReadableFormat(Duration.ofMillis(ms));
+    }
+
+    /**
+     * Turns a name from code, like {@code open_backpack}, into {@code Open backpack}.
+     *
+     * @param name the name
+     * @return the readable name
+     */
+    public static String readableName(String name) {
+        String words = name.toLowerCase(Locale.ROOT).replaceAll("[_/.-]", " ");
+        return Character.toUpperCase(words.charAt(0)) + words.substring(1);
     }
 }
