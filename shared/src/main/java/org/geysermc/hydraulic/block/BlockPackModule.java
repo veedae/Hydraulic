@@ -9,15 +9,11 @@ import net.minecraft.core.DefaultedRegistry;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
@@ -329,17 +325,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
             // Fluids have a geometry for every level
             VisibleProperties visible = VisibleProperties.of(block, state -> fluid ? state : this.look(context, blockLocation, state));
             for (Property<?> property : visible.properties()) {
-                if (property instanceof IntegerProperty intProperty) {
-                    builder.intProperty(property.getName(), defaultFirst(intProperty, defaultState));
-                } else if (property instanceof BooleanProperty) {
-                    builder.booleanProperty(property.getName());
-                } else if (property instanceof EnumProperty<?> enumProperty) {
-                    builder.stringProperty(enumProperty.getName(), defaultFirst(enumProperty, defaultState).stream()
-                            .map(StringRepresentable::getSerializedName)
-                            .toList());
-                } else {
-                    throw new IllegalArgumentException("Unknown property type: " + property.getClass().getName());
-                }
+                defineProperty(builder, property, defaultState);
             }
 
             StateDefinition stateDefinition = this.blockStates.get(blockLocation.toString());
@@ -517,15 +503,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 CustomBlockState.Builder stateBuilder = blockData.blockStateBuilder();
                 for (Property<?> property : visible.properties()) {
-                    if (property instanceof IntegerProperty intProperty) {
-                        stateBuilder.intProperty(property.getName(), state.getValue(intProperty));
-                    } else if (property instanceof BooleanProperty booleanProperty) {
-                        stateBuilder.booleanProperty(property.getName(), state.getValue(booleanProperty));
-                    } else if (property instanceof EnumProperty<?> enumProperty) {
-                        stateBuilder.stringProperty(enumProperty.getName(), state.getValue(enumProperty).getSerializedName());
-                    } else {
-                        throw new IllegalArgumentException("Unknown property type: " + property.getClass().getName());
-                    }
+                    setProperty(stateBuilder, property, state);
                 }
 
                 event.registerOverride(javaState(state), stateBuilder.build());
@@ -872,6 +850,33 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 16 * (maxY - minY),
                 16 * (maxZ - minZ)
         );
+    }
+
+    /**
+     * Adds a property of a Java block to its Bedrock block. Mods have their own classes for properties, so only the type of
+     * the values matters.
+     */
+    @SuppressWarnings("unchecked")
+    private static <T extends Comparable<T>> void defineProperty(CustomBlockData.Builder builder, Property<T> property, BlockState defaultState) {
+        List<T> values = defaultFirst(property, defaultState);
+        if (property.getValueClass() == Integer.class) {
+            builder.intProperty(property.getName(), (List<Integer>) values);
+        } else if (property.getValueClass() == Boolean.class) {
+            builder.booleanProperty(property.getName());
+        } else {
+            builder.stringProperty(property.getName(), values.stream().map(property::getName).toList());
+        }
+    }
+
+    private static <T extends Comparable<T>> void setProperty(CustomBlockState.Builder builder, Property<T> property, BlockState state) {
+        T value = state.getValue(property);
+        if (value instanceof Integer number) {
+            builder.intProperty(property.getName(), number);
+        } else if (value instanceof Boolean bool) {
+            builder.booleanProperty(property.getName(), bool);
+        } else {
+            builder.stringProperty(property.getName(), property.getName(value));
+        }
     }
 
     private static <T extends Comparable<T>> List<T> defaultFirst(Property<T> property, BlockState state) {

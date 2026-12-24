@@ -2,7 +2,6 @@ package org.geysermc.hydraulic.block;
 
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.jetbrains.annotations.NotNull;
 
@@ -129,8 +128,9 @@ record VisibleProperties(@NotNull List<Property<?>> properties, @NotNull List<Bl
     }
 
     private static String condition(Property<?> property, List<String> values) {
+        boolean text = property.getValueClass() != Integer.class && property.getValueClass() != Boolean.class;
         String condition = values.stream()
-                .map(value -> String.format(STATE_CONDITION, property.getName(), property instanceof EnumProperty<?> ? "'" + value + "'" : value))
+                .map(value -> String.format(STATE_CONDITION, property.getName(), text ? "'" + value + "'" : value))
                 .collect(Collectors.joining(" || "));
         return values.size() > 1 ? "(" + condition + ")" : condition;
     }
