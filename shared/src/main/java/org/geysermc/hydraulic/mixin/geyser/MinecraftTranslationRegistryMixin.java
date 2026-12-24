@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public class MinecraftTranslationRegistryMixin {
     @ModifyVariable(method = "translate(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/text/MessageFormat;", at = @At("HEAD"), argsOnly = true, ordinal = 1)
     private String hydraulic$useServerLanguage(String fallback, String key) {
-        return fallback == null && Language.getInstance().has(key) ? Language.getInstance().getOrDefault(key) : fallback;
+        // Libraries like Server Translations API send the key itself as the fallback of texts they don't know
+        return fallback == null || fallback.equals(key) ? Language.getInstance().getOrDefault(key, fallback) : fallback;
     }
 }
