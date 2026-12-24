@@ -1,6 +1,7 @@
 package org.geysermc.hydraulic.entity;
 
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.vehicle.boat.Boat;
@@ -24,6 +25,7 @@ class VanillaLookalikesTest {
     void otherEntitiesLookLikeTheirKind() {
         assertNull(VanillaLookalikes.parent(Deer.class));
         assertEquals(PIG, VanillaLookalikes.standIn(Deer.class));
+        assertEquals(ZOMBIE, VanillaLookalikes.standIn(Reaper.class));
         assertNull(VanillaLookalikes.standIn(net.minecraft.world.entity.Entity.class));
     }
 
@@ -35,6 +37,12 @@ class VanillaLookalikesTest {
 
     private abstract static class Deer extends Animal {
         Deer(EntityType<? extends Animal> type, Level level) {
+            super(type, level);
+        }
+    }
+
+    private abstract static class Reaper extends PathfinderMob {
+        Reaper(EntityType<? extends PathfinderMob> type, Level level) {
             super(type, level);
         }
     }

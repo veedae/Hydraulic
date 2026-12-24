@@ -1,9 +1,9 @@
 package org.geysermc.hydraulic.entity;
 
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.fish.AbstractFish;
-import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
@@ -27,7 +27,7 @@ final class VanillaLookalikes {
     private static final Map<Class<?>, EntityType> TYPES = vanillaTypes();
     // The entities that stand in for all others of their kind
     private static final Map<Class<?>, EntityType> STAND_INS = Map.of(
-            Monster.class, EntityType.ZOMBIE,
+            Mob.class, EntityType.ZOMBIE,
             Animal.class, EntityType.PIG,
             AbstractFish.class, EntityType.COD,
             AbstractVillager.class, EntityType.VILLAGER,
