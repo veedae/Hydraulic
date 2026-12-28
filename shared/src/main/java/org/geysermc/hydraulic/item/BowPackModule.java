@@ -5,8 +5,10 @@ import net.kyori.adventure.key.Key;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BowItem;
+import org.geysermc.hydraulic.block.BlockModel;
+import org.geysermc.hydraulic.pack.ModAssets;
+import org.geysermc.hydraulic.pack.PackLogListener;
 import org.geysermc.hydraulic.pack.PackModule;
-import org.geysermc.hydraulic.pack.TexturePackModule;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.util.HydraulicKey;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
@@ -18,7 +20,6 @@ import org.geysermc.pack.bedrock.resource.render_controllers.RenderControllers;
 import org.geysermc.pack.bedrock.resource.render_controllers.rendercontrollers.Arrays;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import team.unnamed.creative.ResourcePack;
 import team.unnamed.creative.item.ConditionItemModel;
 import team.unnamed.creative.item.Item;
 import team.unnamed.creative.item.ItemModel;
@@ -34,7 +35,7 @@ import java.util.List;
 import java.util.Map;
 
 @AutoService(PackModule.class)
-public class BowPackModule extends TexturePackModule<BowPackModule> {
+public class BowPackModule extends PackModule<BowPackModule> {
     private static final Map<String, String> ATTACHABLE_MATERIALS = Map.of(
             "default", "entity_alphatest",
             "enchanted", "entity_alphatest_glint"
@@ -69,7 +70,7 @@ public class BowPackModule extends TexturePackModule<BowPackModule> {
     }
 
     private void postProcess(@NotNull PackPostProcessContext<BowPackModule> context) {
-        ResourcePack assets = context.javaResourcePack();
+        ModAssets assets = context.allAssets();
         BedrockResourcePack bedrockPack = context.bedrockResourcePack();
 
         List<BowItem> bowItems = context.registryValues(BuiltInRegistries.ITEM).stream()
@@ -93,7 +94,7 @@ public class BowPackModule extends TexturePackModule<BowPackModule> {
                 continue;
             }
 
-            String defaultTexture = getTextureFromModel(context, assets, standbyModel.model());
+            String defaultTexture = getTexture(context, standbyModel.model());
             if (defaultTexture == null) {
                 context.logger().warn("Bow {} has no layer0 texture, skipping", bowLocation);
                 continue;
@@ -117,7 +118,7 @@ public class BowPackModule extends TexturePackModule<BowPackModule> {
                     continue;
                 }
 
-                String frameTexture = getTextureFromModel(context, assets, frameModel.model());
+                String frameTexture = getTexture(context, frameModel.model());
                 if (frameTexture == null) {
                     context.logger().warn("Bow pulling model {} has no layer0 texture, skipping", frameModel.model());
                     continue;
@@ -143,7 +144,7 @@ public class BowPackModule extends TexturePackModule<BowPackModule> {
             attachable.description(description);
             bowAttachable.attachable(attachable);
 
-            bedrockPack.addAttachable(bowAttachable, "attachables/" + bowLocation.getPath() + ".json");
+            bedrockPack.addAttachable(bowAttachable, "attachables/" + bowLocation.getNamespace() + "/" + bowLocation.getPath() + ".json");
         }
 
         RenderControllers renderController = new RenderControllers();
@@ -178,18 +179,14 @@ public class BowPackModule extends TexturePackModule<BowPackModule> {
     }
 
     @Nullable
-    private String getTextureFromModel(@NotNull PackPostProcessContext<BowPackModule> context, @NotNull ResourcePack assets, @NotNull Key modelKey) {
-        Model model = assets.model(modelKey);
+    private static String getTexture(@NotNull PackPostProcessContext<BowPackModule> context, @NotNull Key modelKey) {
+        Model model = context.allAssets().model(modelKey);
         if (model == null) {
             return null;
         }
 
-        List<ModelTexture> layers = model.textures().layers();
-        if (layers.isEmpty()) {
-            return null;
-        }
-
-        return getOutputFromModel(context, layers.getFirst().key()).replace(".png", "");
+        ModelTexture texture = BlockModel.of(context.allAssets(), model, new PackLogListener(context.logger())).texture("layer0");
+        return texture == null || texture.key() == null ? null : context.allAssets().bedrockPath(texture.key());
     }
 
     @Override

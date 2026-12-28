@@ -5,15 +5,18 @@ import net.kyori.adventure.key.Key;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.equipment.Equippable;
+import org.geysermc.hydraulic.pack.ModAssets;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
+import org.geysermc.hydraulic.util.HydraulicKey;
+import org.geysermc.hydraulic.util.ImageUtil;
 import org.geysermc.pack.bedrock.resource.attachables.Attachable;
 import org.geysermc.pack.bedrock.resource.attachables.Attachables;
 import org.geysermc.pack.bedrock.resource.attachables.attachable.Description;
@@ -23,15 +26,19 @@ import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.equipment.Equipment;
 import team.unnamed.creative.equipment.EquipmentLayer;
 import team.unnamed.creative.equipment.EquipmentLayerType;
+import team.unnamed.creative.texture.Texture;
 
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
 @AutoService(PackModule.class)
 public class ArmorPackModule extends PackModule<ArmorPackModule> {
-    private static final String BEDROCK_ARMOR_TEXTURE_LOCATION = "textures/entity/%s/equipment/%s/%s";
+    private static final String ARMOR_TEXTURE_LOCATION = "entity/equipment/%s/%s";
 
     private static final Map<String, String> ATTACHABLE_MATERIALS = new HashMap<>() {
         {
@@ -84,7 +91,7 @@ public class ArmorPackModule extends PackModule<ArmorPackModule> {
 
             Identifier armorTextureLocation = equippable.assetId().map(ResourceKey::identifier).orElseThrow(); // Checked above to ensure all armor processed has an asset id, so this shouldn't throw (This instead of get to prevent yellow lines)
 
-            Equipment equipment = context.javaResourcePack().equipment(Key.key(armorTextureLocation.toString()));
+            Equipment equipment = context.allAssets().equipment(HydraulicKey.of(armorTextureLocation));
             if (equipment == null) {
                 continue;
             }
@@ -92,7 +99,11 @@ public class ArmorPackModule extends PackModule<ArmorPackModule> {
             if (layers == null || layers.isEmpty()) {
                 continue; // We have no layers that we can convert, so we can just skip this one
             }
-            Key layerTexture = layers.getFirst().texture();
+            String texture = createTexture(context, armorItemLocation, layerType.name().toLowerCase(Locale.ROOT), layers);
+            if (texture == null) {
+                context.logger().warn("Could not find any texture for the armor {}", armorItemLocation);
+                continue;
+            }
 
             Attachables armorAttachable = new Attachables();
             armorAttachable.formatVersion("1.10.0");
@@ -112,13 +123,7 @@ public class ArmorPackModule extends PackModule<ArmorPackModule> {
             }};
             description.item(items);
 
-            EquipmentLayerType finalLayerType = layerType;
-            description.textures(new HashMap<>() {
-                {
-                    put("default", String.format(BEDROCK_ARMOR_TEXTURE_LOCATION, layerTexture.namespace(), finalLayerType.name().toLowerCase(), layerTexture.value()));
-                    put("enchanted", "textures/misc/enchanted_actor_glint");
-                }
-            });
+            description.textures(Map.of("default", texture, "enchanted", "textures/misc/enchanted_actor_glint"));
 
             String geometryType = "";
             switch (layerType) {
@@ -139,8 +144,51 @@ public class ArmorPackModule extends PackModule<ArmorPackModule> {
             attachable.description(description);
             armorAttachable.attachable(attachable);
 
-            context.bedrockResourcePack().addAttachable(armorAttachable, "attachables/" + armorItemLocation.getPath() + ".json");
+            context.bedrockResourcePack().addAttachable(armorAttachable, "attachables/" + armorItemLocation.getNamespace() + "/" + armorItemLocation.getPath() + ".json");
         }
+    }
+
+    /**
+     * Gets the texture for a set of equipment layers. Attachables can only show a single
+     * texture without a tint, so the layers are combined if there is more to them.
+     *
+     * @param context the post-process context
+     * @param item the item the layers are for
+     * @param layerType the folder that has the textures for the type of layer
+     * @param layers the layers, bottom first
+     * @return the path of the texture on Bedrock, or null if no texture exists
+     */
+    @Nullable
+    private static String createTexture(@NotNull PackPostProcessContext<ArmorPackModule> context, @NotNull Identifier item,
+                                        @NotNull String layerType, @NotNull List<EquipmentLayer> layers) {
+        ModAssets assets = context.allAssets();
+        List<Key> textures = new ArrayList<>();
+        List<BufferedImage> images = new ArrayList<>();
+        List<Integer> tints = new ArrayList<>();
+        for (EquipmentLayer layer : layers) {
+            if (layer.dye() != null && layer.dye().colorWhenUndyed() == null) {
+                continue; // Only shown when it's dyed
+            }
+
+            Key key = Key.key(layer.texture().namespace(), ARMOR_TEXTURE_LOCATION.formatted(layerType, layer.texture().value()));
+            Texture texture = assets.texture(key);
+            BufferedImage image = texture == null ? null : ImageUtil.read(texture.data());
+            if (image != null) {
+                textures.add(key);
+                images.add(image);
+                tints.add(layer.dye() == null ? ImageUtil.UNTINTED : layer.dye().colorWhenUndyed() & 0xFFFFFF);
+            }
+        }
+
+        if (textures.isEmpty()) {
+            return null;
+        } else if (textures.size() == 1 && tints.getFirst() == ImageUtil.UNTINTED) {
+            return assets.bedrockPath(textures.getFirst());
+        }
+
+        String path = "textures/entity/" + context.mod().namespace() + "/baked/" + layerType + "/" + item.getPath();
+        context.bedrockResourcePack().addExtraFile(ImageUtil.toPng(ImageUtil.combine(images, tints)), path + ".png");
+        return path;
     }
 
     @Override
