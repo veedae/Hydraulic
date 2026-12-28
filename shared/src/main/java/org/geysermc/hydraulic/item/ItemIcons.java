@@ -1,11 +1,11 @@
 package org.geysermc.hydraulic.item;
 
+import org.geysermc.hydraulic.util.ImageUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
@@ -25,7 +25,7 @@ final class ItemIcons {
         try {
             BufferedImage icon = null;
             for (int i = 0; i < layers.size(); i++) {
-                BufferedImage layer = ImageIO.read(new ByteArrayInputStream(layers.get(i)));
+                BufferedImage layer = ImageUtil.read(layers.get(i));
                 if (layer == null) {
                     return null;
                 }
