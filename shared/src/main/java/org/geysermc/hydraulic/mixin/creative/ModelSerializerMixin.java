@@ -46,6 +46,18 @@ public class ModelSerializerMixin {
     }
 
     /**
+     * Read texture layers like any other texture, as creative loses the number of the layer.
+     * That matters when a model only sets some of them, e.g. as its parent has the others.
+     */
+    @WrapOperation(
+        method = "readTextureField",
+        at = @At(value = "INVOKE", target = "Ljava/lang/String;startsWith(Ljava/lang/String;)Z")
+    )
+    private static boolean keepLayerNames(String key, String prefix, Operation<Boolean> original) {
+        return false;
+    }
+
+    /**
      * Minecraft never culls a face with an unknown cullface, but creative would leave the whole face out.
      */
     @WrapOperation(
