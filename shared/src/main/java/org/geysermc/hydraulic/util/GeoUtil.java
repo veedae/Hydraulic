@@ -1,5 +1,6 @@
 package org.geysermc.hydraulic.util;
 
+import net.kyori.adventure.key.Key;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.geysermc.pack.bedrock.resource.models.entity.ModelEntity;
@@ -61,6 +62,29 @@ public class GeoUtil {
         pack.addBlockModel(factory.apply(sharedName(key)), key + ".json");
     }
 
+    /**
+     * Gets the name to use for the geometry of a Java model. This has the whole path of the model,
+     * as mods can have models with the same file name in different folders.
+     *
+     * @param model the key of the model
+     * @return the name, EG {@code mymod.block.furniture.chair}
+     */
+    @NotNull
+    public static String geometryName(@NotNull Key model) {
+        return model.namespace() + "." + model.value().replace('/', '.');
+    }
+
+    /**
+     * Gets the name PackConverter gives to the bone of an element.
+     *
+     * @param element the index of the element in the model
+     * @return the bone name
+     */
+    @NotNull
+    public static String boneName(int element) {
+        return "bone_" + element;
+    }
+
     private static String sharedName(String key) {
         return "geometry." + Constants.MOD_ID + "." + key;
     }
@@ -117,14 +141,15 @@ public class GeoUtil {
         west.uvSize(sideSize);
         uv.west(west);
 
+        // The top and bottom are the other way around on Bedrock
         Up up = new Up();
-        up.uv(new float[] { 0, 0 });
-        up.uvSize(new float[] { SCALE, SCALE });
+        up.uv(new float[] { SCALE, SCALE });
+        up.uvSize(new float[] { -SCALE, -SCALE });
         uv.up(up);
 
         Down down = new Down();
-        down.uv(new float[] { 0, 0 });
-        down.uvSize(new float[] { SCALE, SCALE });
+        down.uv(new float[] { SCALE, SCALE });
+        down.uvSize(new float[] { -SCALE, -SCALE });
         uv.down(down);
 
         cube.uv(uv);

@@ -5,12 +5,9 @@ import team.unnamed.creative.base.CubeFace;
 import team.unnamed.creative.base.Vector3Float;
 import team.unnamed.creative.model.Element;
 import team.unnamed.creative.model.ElementFace;
-import team.unnamed.creative.model.Model;
 import team.unnamed.creative.texture.TextureUV;
 
-import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -42,46 +39,19 @@ public final class DefaultUvs {
     }
 
     /**
-     * Sets the default UV on every face of the model that doesn't have one.
+     * Sets the default UV on every face of the element that doesn't have one.
      *
-     * @param model the stitched model
-     * @return the model with a UV on every face, or the same model if none were missing
+     * @param element the element
+     * @return the element with a UV on every face
      */
     @NotNull
-    public static Model fill(@NotNull Model model) {
-        if (!hasMissingUv(model)) {
-            return model;
-        }
+    public static Element fill(@NotNull Element element) {
+        Map<CubeFace, ElementFace> faces = new EnumMap<>(CubeFace.class);
+        element.faces().forEach((direction, face) -> {
+            TextureUV uv = face.uv() != null ? face.uv() : defaultUv(direction, element.from(), element.to());
+            faces.put(direction, ElementFace.face(uv, face.texture(), face.cullFace(), face.rotation(), face.tintIndex()));
+        });
 
-        List<Element> elements = new ArrayList<>(model.elements().size());
-        for (Element element : model.elements()) {
-            Map<CubeFace, ElementFace> faces = new EnumMap<>(CubeFace.class);
-            for (Map.Entry<CubeFace, ElementFace> entry : element.faces().entrySet()) {
-                CubeFace direction = entry.getKey();
-                ElementFace face = entry.getValue();
-                if (face.uv() == null) {
-                    TextureUV uv = defaultUv(direction, element.from(), element.to());
-                    face = ElementFace.face(uv, face.texture(), face.cullFace(), face.rotation(), face.tintIndex());
-                }
-
-                faces.put(direction, face);
-            }
-
-            elements.add(element.toBuilder().faces(faces).build());
-        }
-
-        return model.toBuilder().elements(elements).build();
-    }
-
-    private static boolean hasMissingUv(@NotNull Model model) {
-        for (Element element : model.elements()) {
-            for (ElementFace face : element.faces().values()) {
-                if (face.uv() == null) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return element.toBuilder().faces(faces).build();
     }
 }

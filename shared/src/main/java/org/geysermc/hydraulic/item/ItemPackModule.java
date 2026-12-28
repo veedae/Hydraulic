@@ -64,7 +64,7 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
     private void handleModel(@NotNull PackPreProcessContext<ItemPackModule> context, ItemModel itemModel, Identifier itemLocation) {
         if (itemModel instanceof ReferenceItemModel referenceModel) {
             Key modelKey = referenceModel.model();
-            Model model = context.modelProvider().model(modelKey);
+            Model model = context.allAssets().model(modelKey);
             if (model == null) {
                 context.logger().debug("Could not resolve model {} for item {}", modelKey, itemLocation);
                 return;
@@ -84,7 +84,7 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
             }
 
             // Build the list of all parents in the model chain
-            List<Key> parents = PackUtil.modelParents(context.modelProvider(), model);
+            List<Key> parents = PackUtil.modelParents(context.allAssets(), model);
 
             if (parents.contains(Model.ITEM_HANDHELD)) {
                 itemsWith2dIcon.add(itemLocation); // item/handheld has the parent item/generated, so lets assume it's 2D
@@ -142,12 +142,12 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
         for (Item item : items) {
             Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item);
 
-            Model baseModel = context.modelProvider().model(Key.key(itemLocation.getNamespace(), "item/" + itemLocation.getPath()));
+            Model baseModel = context.allAssets().model(Key.key(itemLocation.getNamespace(), "item/" + itemLocation.getPath()));
             if (baseModel == null) {
                 continue;
             }
 
-            Model model = new ModelStitcher(context.modelProvider(), baseModel, packLogListener).stitch();
+            Model model = new ModelStitcher(context.allAssets(), baseModel, packLogListener).stitch();
             if (model == null) {
                 continue;
             }
@@ -188,7 +188,7 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
                 continue;
             }
 
-            Model model = new ModelStitcher(context.modelProvider(), baseModel, packLogListener).stitch();
+            Model model = new ModelStitcher(context.allAssets(), baseModel, packLogListener).stitch();
 
             List<ModelTexture> layers = model.textures().layers();
             if (layers == null || layers.isEmpty()) {

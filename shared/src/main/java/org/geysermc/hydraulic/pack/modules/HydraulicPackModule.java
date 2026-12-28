@@ -18,13 +18,9 @@ public class HydraulicPackModule extends PackModule<HydraulicPackModule> {
         this.postProcess(context -> {
             JsonMappings jsonMappings = JsonMappings.getMapping("textures");
 
-            // Map all block and item textures files as valid names
+            // Map all item textures files as valid names
             for (Map.Entry<String, List<String>> entry : jsonMappings.entrySet()) {
-                if (entry.getKey().startsWith("block")) {
-                    for (String str : entry.getValue()) {
-                        context.bedrockResourcePack().addBlockTexture(Constants.MOD_ID + ":" + str, "textures/blocks/" + str.replace("block/", ""));
-                    }
-                } else if (entry.getKey().startsWith("item")) {
+                if (entry.getKey().startsWith("item")) {
                     for (String str : entry.getValue()) {
                         context.bedrockResourcePack().addItemTexture(Constants.MOD_ID + ":" + str, "textures/items/" + str.replace("item/", ""));
                     }
@@ -33,8 +29,8 @@ public class HydraulicPackModule extends PackModule<HydraulicPackModule> {
 
             GeoUtil.addSharedGeometries(context.bedrockResourcePack());
 
-            // Add the culling rules for the vanilla leaves model and the shared fluid and cube geometry
-            context.bedrockResourcePack().addExtraFile(CullingRules.vanillaLeaves(), CullingRules.path(CullingRules.VANILLA_LEAVES));
+            // Add the culling rules for the shared cube and fluid geometry
+            context.bedrockResourcePack().addExtraFile(CullingRules.leaves(), CullingRules.path(CullingRules.LEAVES));
             context.bedrockResourcePack().addExtraFile(CullingRules.sameBlock(CullingRules.FLUID, GeoUtil.FLUID_BONE, true), CullingRules.path(CullingRules.FLUID));
             context.bedrockResourcePack().addExtraFile(CullingRules.sameBlock(CullingRules.CUBE, GeoUtil.CUBE_BONE, false), CullingRules.path(CullingRules.CUBE));
         });

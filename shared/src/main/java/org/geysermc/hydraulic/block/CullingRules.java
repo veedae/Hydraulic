@@ -10,7 +10,6 @@ import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.base.CubeFace;
 import team.unnamed.creative.model.Element;
 import team.unnamed.creative.model.ElementFace;
-import team.unnamed.creative.model.Model;
 
 import java.util.List;
 import java.util.Locale;
@@ -18,8 +17,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Generates Bedrock block culling rules from Java cullfaces.
- * Relies on PackConverter converting each element to a single cube in {@code bone_<index>}.
+ * Generates Bedrock block culling rules, which hide faces next to other blocks. Most blocks only need these for
+ * performance, but leaves can be seen from the inside, and glass has to be hidden against itself.
+ * Relies on PackConverter converting each element to a single cube in its own bone.
  *
  * @see <a href="https://wiki.bedrock.dev/blocks/block-culling">Block culling</a>
  */
@@ -29,23 +29,19 @@ public final class CullingRules {
     // Only cull one side against the same block, leaving a single face between leaves
     private static final Set<CubeFace> LEAVES_SAME_BLOCK = Set.of(CubeFace.NORTH, CubeFace.WEST, CubeFace.UP);
 
-    // Most modded leaves inherit their elements from this
-    public static final Key VANILLA_LEAVES_MODEL = Key.key(Key.MINECRAFT_NAMESPACE, "block/leaves");
-    public static final String VANILLA_LEAVES = identifier(VANILLA_LEAVES_MODEL);
-
+    public static final String LEAVES = Constants.MOD_ID + ":leaves";
     public static final String FLUID = Constants.MOD_ID + ":" + GeoUtil.FLUID_BONE;
     public static final String CUBE = Constants.MOD_ID + ":" + GeoUtil.CUBE_BONE;
 
     /**
-     * Gets the culling rule identifier for a model, using the Hydraulic namespace for vanilla models.
+     * Gets the culling rule identifier for a geometry, using the Hydraulic namespace for vanilla models.
      *
-     * @param model the model defining the elements
+     * @param model the key of the elements the geometry is made from
      * @return the culling rule identifier
      */
     public static @NotNull String identifier(@NotNull Key model) {
         String namespace = model.namespace().equals(Key.MINECRAFT_NAMESPACE) ? Constants.MOD_ID : model.namespace();
-        String value = model.value();
-        return namespace + ":" + value.substring(value.lastIndexOf('/') + 1);
+        return namespace + ":" + model.value().replace('/', '_');
     }
 
     /**
@@ -59,27 +55,25 @@ public final class CullingRules {
     }
 
     /**
-     * Creates culling rules from the cullfaces of a model.
+     * Creates the culling rules for leaves from the cullfaces of their elements.
      *
      * @param identifier the culling rule identifier
-     * @param model the stitched model
-     * @param leaves whether the block is leaves
-     * @return the culling rules, or null if there are no cullfaces
+     * @param elements the elements
+     * @return the culling rules
      */
-    public static @Nullable JsonObject create(@NotNull String identifier, @NotNull Model model, boolean leaves) {
+    public static @NotNull JsonObject leaves(@NotNull String identifier, @NotNull List<Element> elements) {
         JsonArray rules = new JsonArray();
 
-        List<Element> elements = model.elements();
         for (int i = 0; i < elements.size(); i++) {
             for (Map.Entry<CubeFace, ElementFace> entry : elements.get(i).faces().entrySet()) {
                 CubeFace cullFace = entry.getValue().cullFace();
                 if (cullFace != null) {
-                    rules.add(rule("bone_" + i, entry.getKey(), cullFace, leaves && LEAVES_SAME_BLOCK.contains(cullFace) ? "same_block" : null));
+                    rules.add(leavesRule(GeoUtil.boneName(i), entry.getKey(), cullFace));
                 }
             }
         }
 
-        return rules.isEmpty() ? null : wrap(identifier, rules);
+        return wrap(identifier, rules);
     }
 
     /**
@@ -101,17 +95,21 @@ public final class CullingRules {
     }
 
     /**
-     * Creates the culling rules for {@link #VANILLA_LEAVES_MODEL}.
+     * Creates the culling rules for leaves that are a full cube.
      *
      * @return the culling rules
      */
-    public static @NotNull JsonObject vanillaLeaves() {
+    public static @NotNull JsonObject leaves() {
         JsonArray rules = new JsonArray();
         for (CubeFace face : CubeFace.values()) {
-            rules.add(rule("bone_0", face, face, LEAVES_SAME_BLOCK.contains(face) ? "same_block" : null));
+            rules.add(leavesRule(GeoUtil.CUBE_BONE, face, face));
         }
 
-        return wrap(VANILLA_LEAVES, rules);
+        return wrap(LEAVES, rules);
+    }
+
+    private static @NotNull JsonObject leavesRule(@NotNull String bone, @NotNull CubeFace face, @NotNull CubeFace cullFace) {
+        return rule(bone, face, cullFace, LEAVES_SAME_BLOCK.contains(cullFace) ? "same_block" : null);
     }
 
     private static @NotNull JsonObject rule(@NotNull String bone, @NotNull CubeFace face, @NotNull CubeFace cullFace, @Nullable String condition) {
