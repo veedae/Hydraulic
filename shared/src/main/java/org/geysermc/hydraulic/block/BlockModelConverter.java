@@ -5,7 +5,7 @@ import net.kyori.adventure.key.Key;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -152,21 +152,22 @@ public final class BlockModelConverter {
     }
 
     /**
-     * Works out how to show the item of a block. This is the same as the default state
-     * of the block for most of them, but e.g. fences have a separate model for the item.
+     * Works out how to show an item as a block. For the item of a block this is the same as the
+     * default state of the block most of the time, but e.g. fences have a separate model for the item.
      *
      * @param item the item
      * @param models the models of the item
      * @return the visual
      */
     @NotNull
-    public BlockVisual convertItem(@NotNull BlockItem item, @NotNull List<ReferenceItemModel> models) {
+    public BlockVisual convertItem(@NotNull Item item, @NotNull List<ReferenceItemModel> models) {
         List<Part> parts = models.stream()
                 .map(model -> new Part(model(model.model()), 0, 0, false, List.of(), new BlockTints(tints(model), BlockTint.NONE, false)))
                 .filter(part -> !part.model().elements().isEmpty())
                 .toList();
         if (parts.size() == 1) {
-            return withCulling(item.getBlock().defaultBlockState(), single(item.getBlock(), parts.getFirst()));
+            Block block = Block.byItem(item);
+            return withCulling(block.defaultBlockState(), single(block, parts.getFirst()));
         }
 
         Slots slots = new Slots();

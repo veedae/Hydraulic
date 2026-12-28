@@ -14,7 +14,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.JukeboxPlayable;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.SpawnEggItem;
-import net.minecraft.world.level.block.Block;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineCustomItemsEvent;
 import org.geysermc.geyser.api.item.custom.v2.CustomItemBedrockOptions;
 import org.geysermc.geyser.api.item.custom.v2.NonVanillaCustomItemDefinition;
@@ -63,7 +62,7 @@ public class ItemPackModule extends PackModule<ItemPackModule> {
             Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item);
 
             List<ItemIcon.Layer> layers = new ArrayList<>();
-            boolean showsBlock = false;
+            boolean flat = true;
             for (ReferenceItemModel reference : ItemModels.inInventory(assets, item)) {
                 Model model = assets.model(reference.model());
                 if (model == null) {
@@ -75,7 +74,7 @@ public class ItemPackModule extends PackModule<ItemPackModule> {
                 if (resolved.elements().isEmpty()) {
                     layers.addAll(ItemIcon.layers(assets, resolved, reference.tints()));
                 } else {
-                    showsBlock = item instanceof BlockItem;
+                    flat = false;
                 }
 
                 if (PackUtil.modelParents(assets, model).contains(Model.ITEM_HANDHELD)) {
@@ -83,10 +82,11 @@ public class ItemPackModule extends PackModule<ItemPackModule> {
                 }
             }
 
-            if (!layers.isEmpty() && !showsBlock) {
+            // Everything else is shown as a block, see BlockPackModule
+            if (flat && !layers.isEmpty()) {
                 this.icons.put(item, new ItemIcon(layers));
-            } else if (!(item instanceof BlockItem)) { // Those can use the block model
-                context.logger().warn("Item {} has no flat model, skipping its icon", itemLocation);
+            } else if (flat && !(item instanceof BlockItem)) {
+                context.logger().warn("Item {} has no textures, skipping its icon", itemLocation);
             }
         }
     }
@@ -154,7 +154,7 @@ public class ItemPackModule extends PackModule<ItemPackModule> {
                 }
 
                 // Make it handheld if need be
-                if (this.handheldItems.contains(item)) {
+                if (hasIcon && this.handheldItems.contains(item)) {
                     customItemOptions.displayHandheld(true);
                 }
 
@@ -188,18 +188,23 @@ public class ItemPackModule extends PackModule<ItemPackModule> {
                     );
                 }
 
+                // Items that look different to the block they place, or that don't place any, have their own one
+                Identifier shownBlock = context.storage().itemBlocks().get(item);
                 if (item instanceof BlockItem blockItem) {
-                    // Set the block_placer component to the correct block
-                    // This fixes animations sometimes not showing
-                    Block block = blockItem.getBlock();
-                    Identifier shownBlock = context.storage().itemBlocks().getOrDefault(item, BuiltInRegistries.BLOCK.getKey(block));
+                    if (shownBlock == null) {
+                        shownBlock = BuiltInRegistries.BLOCK.getKey(blockItem.getBlock());
+                    }
 
+                    CreativeMappings.setupBlock(blockItem.getBlock(), customItemOptions);
+                }
+
+                // Set the block_placer component to the correct block
+                // This fixes animations sometimes not showing
+                if (shownBlock != null) {
                     customItemDefinition.component(
                             GeyserItemDataComponents.BLOCK_PLACER,
                             GeyserBlockPlacer.of(HydraulicKey.of(shownBlock), !hasIcon)
                     );
-
-                    CreativeMappings.setupBlock(block, customItemOptions);
                 }
 
                 // Spawn eggs can spawn multiple if this isnt set

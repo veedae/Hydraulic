@@ -19,6 +19,9 @@ import org.geysermc.geyser.api.block.custom.NonVanillaCustomBlockData;
 import org.geysermc.geyser.api.block.custom.component.CustomBlockComponents;
 import org.geysermc.geyser.api.block.custom.component.GeometryComponent;
 import org.geysermc.geyser.api.block.custom.component.MaterialInstance;
+import org.geysermc.geyser.api.block.custom.component.PlacementConditions;
+import org.geysermc.geyser.api.block.custom.component.PlacementConditions.BlockFilterType;
+import org.geysermc.geyser.api.block.custom.component.PlacementConditions.Face;
 import org.geysermc.geyser.api.block.custom.component.TransformationComponent;
 import org.geysermc.geyser.api.block.custom.nonvanilla.JavaBlockState;
 import org.geysermc.geyser.api.block.custom.nonvanilla.JavaBoundingBox;
@@ -43,7 +46,9 @@ import team.unnamed.creative.item.ReferenceItemModel;
 
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -57,7 +62,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     // Mod id -> converter
     private final Map<String, BlockModelConverter> converters = new HashMap<>();
     private final Map<Block, BlockVisuals> visuals = new HashMap<>();
-    // Only has the items that look different to the block they place
+    // Only has the items that are shown in 3D and don't look like the block they place
     private final Map<Item, BlockVisual> itemVisuals = new HashMap<>();
 
     public BlockPackModule() {
@@ -86,20 +91,18 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         }
 
         for (Item item : context.registryValues(BuiltInRegistries.ITEM)) {
-            if (item instanceof BlockItem blockItem) {
-                convertItem(context, converter, blockItem);
-            }
+            convertItem(context, converter, item);
         }
     }
 
-    private void convertItem(@NotNull PackPreProcessContext<BlockPackModule> context, @NotNull BlockModelConverter converter, @NotNull BlockItem item) {
+    private void convertItem(@NotNull PackPreProcessContext<BlockPackModule> context, @NotNull BlockModelConverter converter, @NotNull Item item) {
         List<ReferenceItemModel> models = ItemModels.inInventory(context.allAssets(), item);
         if (!converter.hasElements(models)) {
-            return; // It has an icon, or uses the block if there are no models at all
+            return; // It has an icon, or uses its block if there are no models at all
         }
 
         BlockVisual visual = converter.convertItem(item, models);
-        BlockVisuals placed = this.visuals.get(item.getBlock());
+        BlockVisuals placed = this.visuals.get(Block.byItem(item));
         if (placed == null || !visual.equals(placed.states().defaultValue())) {
             this.itemVisuals.put(item, visual);
             context.storage().itemBlocks().put(item, BuiltInRegistries.ITEM.getKey(item).withSuffix(ITEM_BLOCK_SUFFIX));
@@ -123,7 +126,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         BlockSounds sounds = BlockSounds.of(context.registryValues(BuiltInRegistries.BLOCK));
         sounds.blocks().forEach(bedrockPack::addBlock);
         context.storage().itemBlocks().forEach((item, identifier) -> {
-            Blocks placed = sounds.blocks().get(BuiltInRegistries.BLOCK.getKey(((BlockItem) item).getBlock()).toString());
+            Blocks placed = sounds.blocks().get(BuiltInRegistries.BLOCK.getKey(Block.byItem(item)).toString());
             if (placed != null) {
                 bedrockPack.addBlock(identifier.toString(), placed);
             }
@@ -158,7 +161,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
         context.storage().itemBlocks().forEach((item, identifier) -> {
             try {
-                registerItemBlock(context.event(), (BlockItem) item, identifier);
+                registerItemBlock(context.event(), item, identifier);
             } catch (Exception e) {
                 context.logger().error("Failed to register block {}", identifier, e);
             }
@@ -192,11 +195,11 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     }
 
     /**
-     * Registers a block that is only used to show an item. The client also shows it for a moment
-     * when it's placed, until the server says which block it is.
+     * Registers a block that is only used to show an item, as Bedrock can only show blocks in 3D everywhere.
+     * The client also shows it for a moment when the item places a block, until the server says which one it is.
      */
-    private void registerItemBlock(@NotNull GeyserDefineCustomBlocksEvent event, @NotNull BlockItem item, @NotNull Identifier identifier) {
-        Block block = item.getBlock();
+    private void registerItemBlock(@NotNull GeyserDefineCustomBlocksEvent event, @NotNull Item item, @NotNull Identifier identifier) {
+        Block block = Block.byItem(item);
         BlockState state = block.defaultBlockState();
         BlockVisual visual = this.itemVisuals.get(item);
 
@@ -205,6 +208,11 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 .selectionBox(BlockShapes.selectionBox(state, 0, 0))
                 .collisionBoxes(BlockShapes.collisionBoxes(state, 0, 0));
         addTextures(components, visual.textures(), renderMethod(block, List.of(visual)));
+        if (!(item instanceof BlockItem)) {
+            // Never matches, as the block doesn't exist anywhere. Otherwise, the client would try to place it
+            LinkedHashMap<String, BlockFilterType> onlyOnItself = new LinkedHashMap<>(Map.of(identifier.toString(), BlockFilterType.BLOCK));
+            components.placementFilter(List.of(new PlacementConditions(EnumSet.allOf(Face.class), onlyOnItself)));
+        }
 
         event.register(NonVanillaCustomBlockData.builder()
                 .name(identifier.getPath())

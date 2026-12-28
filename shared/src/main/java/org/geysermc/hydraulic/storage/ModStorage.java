@@ -36,8 +36,8 @@ public class ModStorage {
     }
 
     /**
-     * Gets the blocks that only exist on Bedrock to show items, for
-     * items that don't look the same as the block they place.
+     * Gets the blocks that only exist on Bedrock to show items in 3D, for items
+     * that don't look the same as the block they place or don't place one.
      *
      * @return the identifier of the block for each item
      */
