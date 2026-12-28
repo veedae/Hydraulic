@@ -1,9 +1,9 @@
 package org.geysermc.hydraulic.pack.context;
 
 import org.geysermc.hydraulic.HydraulicImpl;
+import org.geysermc.hydraulic.pack.ModAssets;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
-import org.geysermc.pack.converter.type.model.ModelStitcher;
 import org.jetbrains.annotations.NotNull;
 import team.unnamed.creative.ResourcePack;
 
@@ -18,7 +18,7 @@ import java.util.function.Function;
  */
 public class PackPreProcessContext<T extends PackModule<T>> extends PackContext<T> {
     private final Collection<ResourcePack> packs;
-    private final ModelStitcher.Provider modelProvider;
+    private final ModAssets allAssets;
     private final ResourcePack vanillaPack;
 
     public PackPreProcessContext(
@@ -26,13 +26,13 @@ public class PackPreProcessContext<T extends PackModule<T>> extends PackContext<
         @NotNull ModInfo mod,
         @NotNull T module,
         @NotNull Collection<ResourcePack> packs,
-        @NotNull ModelStitcher.Provider modelProvider,
+        @NotNull ModAssets allAssets,
         @NotNull ResourcePack vanillaPack
     ) {
         super(hydraulic, mod, module);
 
         this.packs = packs;
-        this.modelProvider = modelProvider;
+        this.allAssets = allAssets;
         this.vanillaPack = vanillaPack;
     }
 
@@ -46,9 +46,14 @@ public class PackPreProcessContext<T extends PackModule<T>> extends PackContext<
         return this.packs;
     }
 
+    /**
+     * Gets the models and textures of every mod and vanilla.
+     *
+     * @return the assets
+     */
     @NotNull
-    public ModelStitcher.Provider modelProvider() {
-        return modelProvider;
+    public ModAssets allAssets() {
+        return this.allAssets;
     }
 
     /**

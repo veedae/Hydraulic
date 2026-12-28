@@ -7,6 +7,8 @@
     "minecraft.EntityInvoker",
     "minecraft.ServerCommonPacketListenerImplMixin",
     "minecraft.ServerWatchdogMixin",
+    "converter.ModelConverterMixin",
+    "converter.TextureConverterMixin",
     "converter.VanillaPackProviderMixin",
     "creative.BlockStateSerializerMixin",
     "creative.MetadataSerializerMixin",

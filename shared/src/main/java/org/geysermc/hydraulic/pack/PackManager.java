@@ -16,21 +16,17 @@ import org.geysermc.hydraulic.HydraulicImpl;
 import org.geysermc.hydraulic.pack.context.PackEventContext;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.pack.context.PackPreProcessContext;
-import org.geysermc.hydraulic.pack.converter.CustomModelConverter;
-import org.geysermc.hydraulic.pack.converter.UvLockModelConverter;
 import org.geysermc.hydraulic.pack.modules.MetadataPackModule;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.geysermc.pack.converter.PackConverter;
 import org.geysermc.pack.converter.pipeline.AssetConverters;
 import org.geysermc.pack.converter.pipeline.ConverterPipeline;
-import org.geysermc.pack.converter.type.model.ModelStitcher;
 import org.geysermc.pack.converter.util.NioDirectoryFileTreeReader;
 import org.geysermc.pack.converter.util.VanillaPackProvider;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import team.unnamed.creative.ResourcePack;
-import team.unnamed.creative.model.Model;
 import team.unnamed.creative.serialize.minecraft.MinecraftResourcePackReader;
 
 import java.io.IOException;
@@ -78,12 +74,12 @@ public class PackManager {
     private final ListMultimap<String, Identifier> modsToItems = MultimapBuilder.hashKeys().arrayListValues().build();
 
     private List<ConverterPipeline<?, ?>> packConverters;
-    private ModelStitcher.Provider modelProvider;
+    private ModAssets allAssets;
     private ResourcePack vanillaPack;
 
     public PackManager(HydraulicImpl hydraulic) {
         this.hydraulic = hydraulic;
-        this.vanillaPath = hydraulic.dataFolder(Constants.MOD_ID).resolve("cache/vanilla-assets.zip");
+        this.vanillaPath = hydraulic.dataFolder(Constants.MOD_ID).resolve("cache/vanilla-pack.zip");
     }
 
     /**
@@ -118,21 +114,11 @@ public class PackManager {
         );
 
         this.vanillaPack = MinecraftResourcePackReader.minecraft().readFromZipFile(this.getVanillaPath());
-        this.modelProvider = createModelProvider(allMods, modPacks, this.vanillaPack);
+        this.allAssets = new ModAssets(allMods, modPacks, this.vanillaPack);
 
         this.packConverters = new ArrayList<>(AssetConverters.converters(hydraulic.isDev()));
-        this.packConverters.remove(AssetConverters.MODEL);
+        this.packConverters.remove(AssetConverters.MODEL); // Added by the modules for the models they need
         this.packConverters.remove(AssetConverters.MANIFEST);
-        this.packConverters.add(AssetConverters.create(
-                new CustomModelConverter(this.modelProvider),
-                AssetConverters.MODEL,
-                AssetConverters.MODEL
-        ));
-        this.packConverters.add(AssetConverters.create(
-                new UvLockModelConverter(this.modelProvider),
-                AssetConverters.MODEL,
-                AssetConverters.MODEL
-        ));
 
         for (PackModule<?> module : ServiceLoader.load(PackModule.class)) {
             this.modules.add(module);
@@ -149,7 +135,7 @@ public class PackManager {
 
                 if (module.hasPreProcessors()) {
                     try {
-                        module.preProcess0(new PackPreProcessContext(this.hydraulic, mod, module, modPacks.get(mod.id()), this.modelProvider, this.vanillaPack));
+                        module.preProcess0(new PackPreProcessContext(this.hydraulic, mod, module, modPacks.get(mod.id()), this.allAssets, this.vanillaPack));
                     } catch (Throwable t) {
                         LOGGER.error("Failed to pre-process mod {} for module {}", mod.id(), module.getClass().getSimpleName(), t);
                     }
@@ -204,7 +190,7 @@ public class PackManager {
 
         converter.postProcessor((javaPack, bedrockPack) -> {
             for (PackModule<?> module : this.modules) {
-                PackPostProcessContext context = new PackPostProcessContext(this.hydraulic, mod, module, converter, javaPack, bedrockPack, packPath, modelProvider);
+                PackPostProcessContext context = new PackPostProcessContext(this.hydraulic, mod, module, converter, javaPack, bedrockPack, packPath, this.allAssets);
                 if (!module.test(context)) {
                     continue;
                 }
@@ -224,6 +210,7 @@ public class PackManager {
 
         // Now export the pack
         try {
+            Files.createDirectories(packPath.getParent());
             converter.pack();
         } catch (IOException ex) {
             LOGGER.error("Failed to export pack for mod {}", mod.id(), ex);
@@ -303,38 +290,6 @@ public class PackManager {
                 mod -> target.put(mod.id(), id),
                 () -> LOGGER.warn("Failed to find path for {} {}, skipping", description, id)
             );
-    }
-
-    /**
-     * Creates a {@link ModelStitcher.Provider} that first searches mods, then the Vanilla pack.
-     *
-     * @param mods The mods to search through.
-     * @param modPacks A {@link Map} from mod ID to a {@link List} of {@link ResourcePack}s contained within that mod.
-     *                 There may be multiple {@link ResourcePack}s in a mod if there are multiple resource roots for the
-     *                 mod.
-     * @param vanillaResourcePack The Vanilla pack.
-     * @return A {@link ModelStitcher.Provider} that searches through mods and the Vanilla pack.
-     */
-    private static ModelStitcher.Provider createModelProvider(
-        Collection<ModInfo> mods,
-        Map<String, List<ResourcePack>> modPacks,
-        ResourcePack vanillaResourcePack
-    ) {
-        final List<ResourcePack> flattenedPacks = mods.stream()
-            .map(ModInfo::id)
-            .map(modPacks::get)
-            .flatMap(List::stream)
-            .toList();
-
-        return key -> {
-            for (final ResourcePack pack : flattenedPacks) {
-                final Model model = pack.model(key);
-                if (model != null) {
-                    return model;
-                }
-            }
-            return vanillaResourcePack.model(key);
-        };
     }
 
     public boolean shouldIgnoreMod(ModInfo mod) {

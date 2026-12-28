@@ -16,6 +16,7 @@ public class VanillaPackProviderMixin {
      */
     @Unique
     private static final List<String> KEPT_PATHS = List.of(
+            "/assets/minecraft/textures/block/", // Used to check if blocks are transparent or animated
             "/assets/minecraft/textures/colormap/" // Used to resolve item tints
     );
 

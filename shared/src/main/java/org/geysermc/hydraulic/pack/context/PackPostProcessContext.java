@@ -1,11 +1,11 @@
 package org.geysermc.hydraulic.pack.context;
 
 import org.geysermc.hydraulic.HydraulicImpl;
+import org.geysermc.hydraulic.pack.ModAssets;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.geysermc.pack.converter.PackConverter;
-import org.geysermc.pack.converter.type.model.ModelStitcher;
 import org.jetbrains.annotations.NotNull;
 import team.unnamed.creative.ResourcePack;
 
@@ -22,7 +22,7 @@ public class PackPostProcessContext<T extends PackModule<T>> extends PackContext
     private final ResourcePack javaPack;
     private final BedrockResourcePack bedrockPack;
     private final Path path;
-    private final ModelStitcher.Provider modelProvider;
+    private final ModAssets allAssets;
 
     public PackPostProcessContext(
         @NotNull HydraulicImpl hydraulic,
@@ -32,7 +32,7 @@ public class PackPostProcessContext<T extends PackModule<T>> extends PackContext
         @NotNull ResourcePack javaPack,
         @NotNull BedrockResourcePack bedrockPack,
         @NotNull Path path,
-        @NotNull ModelStitcher.Provider modelProvider
+        @NotNull ModAssets allAssets
     ) {
         super(hydraulic, mod, module);
 
@@ -40,7 +40,7 @@ public class PackPostProcessContext<T extends PackModule<T>> extends PackContext
         this.javaPack = javaPack;
         this.bedrockPack = bedrockPack;
         this.path = path;
-        this.modelProvider = modelProvider;
+        this.allAssets = allAssets;
     }
 
     /**
@@ -83,8 +83,13 @@ public class PackPostProcessContext<T extends PackModule<T>> extends PackContext
         return this.path;
     }
 
+    /**
+     * Gets the models and textures of every mod and vanilla.
+     *
+     * @return the assets
+     */
     @NotNull
-    public ModelStitcher.Provider modelProvider() {
-        return modelProvider;
+    public ModAssets allAssets() {
+        return this.allAssets;
     }
 }
