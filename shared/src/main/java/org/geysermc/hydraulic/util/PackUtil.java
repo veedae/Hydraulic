@@ -11,7 +11,6 @@ import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.geysermc.pack.converter.PackConverter;
 import org.geysermc.pack.converter.type.model.ModelStitcher;
-import org.geysermc.pack.converter.util.JsonMappings;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import team.unnamed.creative.ResourcePack;
@@ -44,30 +43,6 @@ public class PackUtil {
     protected static final Logger LOGGER = LogUtils.getLogger();
     private static final Set<String> GENERATED_METADATA = Set.of("/fabric.mod.json", "/META-INF/mods.toml", "/META-INF/neoforge.mods.toml");
     private static final Supplier<UUID> HYDRAULIC_UUID = Suppliers.memoize(PackUtil::hydraulicUUID);
-
-    public static String getTextureName(@NotNull String modelName) {
-        if (modelName.startsWith(Key.MINECRAFT_NAMESPACE)) {
-            String modelValue = modelName.split(":")[1];
-
-            // Need to use the Bedrock value for vanilla textures
-            JsonMappings mappings = JsonMappings.getMapping("textures");
-            if (mappings != null) {
-                String output = mappings.map(modelValue).getFirst();
-
-                String value = output.substring(output.indexOf("/") + 1);
-
-                if (modelValue.equals(output)) {
-                    return value;
-                }
-
-                return Constants.MOD_ID + ":" + output;
-            }
-
-            return modelValue.substring(modelValue.indexOf("/") + 1);
-        }
-
-        return modelName.replace("block/", "").replace("item/", "");
-    }
 
     /**
      * Walks the parent chain of the given model upwards using the given provider.
