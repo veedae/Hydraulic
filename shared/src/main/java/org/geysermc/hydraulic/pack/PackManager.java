@@ -100,7 +100,7 @@ public class PackManager {
                 mod.id(),
                 mod.roots()
                     .stream()
-                    .map(path -> MinecraftResourcePackReader.minecraft().read(NioDirectoryFileTreeReader.read(path)))
+                    .map(path -> readPack(mod, path))
                     .toList()
             );
         }
@@ -158,6 +158,23 @@ public class PackManager {
         }
 
         GeyserApi.api().eventBus().register(this.hydraulic, new PackListener(this.hydraulic, this));
+    }
+
+    /**
+     * Reads the resource pack in one of a mod's roots. A pack that can't be read is treated as empty,
+     * so a single broken mod won't stop the server from starting.
+     *
+     * @param mod the mod the root is from
+     * @param root the root to read
+     * @return the resource pack
+     */
+    private static ResourcePack readPack(ModInfo mod, Path root) {
+        try {
+            return MinecraftResourcePackReader.minecraft().read(NioDirectoryFileTreeReader.read(root));
+        } catch (Exception e) {
+            LOGGER.error("Failed to read the assets of mod {}", mod.id(), e);
+            return ResourcePack.resourcePack();
+        }
     }
 
     /**

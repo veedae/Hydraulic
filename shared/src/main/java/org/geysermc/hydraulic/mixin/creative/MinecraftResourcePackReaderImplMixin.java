@@ -2,6 +2,8 @@ package org.geysermc.hydraulic.mixin.creative;
 
 import com.google.gson.JsonElement;
 import com.google.gson.stream.JsonReader;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.kyori.adventure.key.Key;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.packs.PackType;
@@ -20,13 +22,19 @@ import team.unnamed.creative.serialize.minecraft.GsonUtil;
 import team.unnamed.creative.serialize.minecraft.ResourceCategories;
 import team.unnamed.creative.serialize.minecraft.ResourceCategory;
 import team.unnamed.creative.serialize.minecraft.io.JsonResourceDeserializer;
+import team.unnamed.creative.serialize.minecraft.sound.SoundRegistrySerializer;
+import team.unnamed.creative.sound.SoundRegistry;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @Mixin(targets = "team.unnamed.creative.serialize.minecraft.MinecraftResourcePackReaderImpl", remap = false)
 public abstract class MinecraftResourcePackReaderImplMixin {
     private static Logger LOGGER = LoggerFactory.getLogger("MinecraftResourcePackReaderImplMixin");
+    private static final Pattern INVALID_KEY_CHARACTERS = Pattern.compile("[^a-z0-9/._-]");
 
     private static PackFormat currentFormat;
 
@@ -112,7 +120,30 @@ public abstract class MinecraftResourcePackReaderImplMixin {
         }
     }
 
-    //Key key = Key.key(namespace, keyValue);
+    /**
+     * Catch any exceptions that may occur when reading a sounds.json, and carry on without its sounds
+     */
+    @WrapOperation(
+        method = "read(Lteam/unnamed/creative/serialize/minecraft/fs/FileTreeReader;)Lteam/unnamed/creative/ResourcePack;",
+        at = @At(
+            value = "INVOKE",
+            target = "Lteam/unnamed/creative/serialize/minecraft/sound/SoundRegistrySerializer;readFromTree(Lcom/google/gson/JsonElement;Ljava/lang/String;)Lteam/unnamed/creative/sound/SoundRegistry;"
+        )
+    )
+    private SoundRegistry readSoundRegistry(SoundRegistrySerializer instance, JsonElement node, String namespace, Operation<SoundRegistry> original) {
+        try {
+            return original.call(instance, node, namespace);
+        } catch (Exception e) {
+            LOGGER.error("Failed to read sounds.json for {}: {}", namespace, e.getMessage());
+        }
+
+        return SoundRegistry.soundRegistry(namespace, List.of());
+    }
+
+    /**
+     * Keys can't be created for files with invalid names, which the game ignores
+     * Nothing can reference them, so it's safe to rename them here instead
+     */
     @ModifyArgs(
             method = "read(Lteam/unnamed/creative/serialize/minecraft/fs/FileTreeReader;)Lteam/unnamed/creative/ResourcePack;",
             at = @At(
@@ -121,6 +152,6 @@ public abstract class MinecraftResourcePackReaderImplMixin {
             )
     )
     private void injectKeyCreation(Args args) {
-        args.set(1, ((String) args.get(1)).toLowerCase());
+        args.set(1, INVALID_KEY_CHARACTERS.matcher(((String) args.get(1)).toLowerCase(Locale.ROOT)).replaceAll("_"));
     }
 }
