@@ -4,16 +4,17 @@ import net.kyori.adventure.key.Key;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.hydraulic.pack.ModAssets;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
+import org.geysermc.hydraulic.util.ImageUtil;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.geysermc.pack.bedrock.resource.textures.FlipbookTexture;
 import org.geysermc.pack.bedrock.resource.textures.terraintexture.texturedata.textures.Variations;
-import org.geysermc.pack.converter.type.texture.TextureConverter;
 import org.geysermc.pack.converter.util.JsonMappings;
 import org.jetbrains.annotations.NotNull;
 import team.unnamed.creative.metadata.animation.AnimationFrame;
 import team.unnamed.creative.metadata.animation.AnimationMeta;
 import team.unnamed.creative.texture.Texture;
 
+import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,8 +32,7 @@ public final class TerrainAtlas {
 
     private final ModAssets assets;
 
-    // Atlas id -> texture
-    private final Map<String, Key> textures = new HashMap<>();
+    private final Map<String, TintedTexture> textures = new HashMap<>();
     // Atlas id -> the textures to pick between
     private final Map<String, List<WeightedTexture>> variations = new HashMap<>();
 
@@ -48,13 +48,26 @@ public final class TerrainAtlas {
      */
     @NotNull
     public String add(@NotNull Key texture) {
+        return add(texture, ImageUtil.UNTINTED);
+    }
+
+    /**
+     * Adds a texture to the atlas that always has the same tint, as Bedrock only has tints that depend on the biome.
+     *
+     * @param texture the key of the texture, as used in models
+     * @param tint the colour the texture is multiplied by, as {@code 0xRRGGBB}
+     * @return the id of the texture in the atlas
+     */
+    @NotNull
+    public String add(@NotNull Key texture, int tint) {
         // The vanilla pack doesn't have every texture, but all of them exist on Bedrock
         if (this.assets.texture(texture) == null && !texture.namespace().equals(Key.MINECRAFT_NAMESPACE)) {
             return MISSING;
         }
 
-        String id = id(texture);
-        this.textures.put(id, texture);
+        TintedTexture tinted = new TintedTexture(texture, tint);
+        String id = id(texture) + tinted.suffix();
+        this.textures.put(id, tinted);
         return id;
     }
 
@@ -78,20 +91,25 @@ public final class TerrainAtlas {
      * @param pack the Bedrock pack
      */
     public void addTo(@NotNull BedrockResourcePack pack) {
-        this.textures.forEach((id, key) -> {
-            pack.addBlockTexture(id, path(key));
+        this.textures.forEach((id, tinted) -> {
+            Texture texture = this.assets.texture(tinted.texture());
+            String path = this.assets.bedrockPath(tinted.texture()) + tinted.suffix();
+            BufferedImage image = texture == null || tinted.tint() == ImageUtil.UNTINTED ? null : ImageUtil.read(texture.data());
+            if (image != null) {
+                pack.addExtraFile(ImageUtil.toPng(ImageUtil.combine(List.of(image), List.of(tinted.tint()))), path + ".png");
+            }
 
-            Texture texture = this.assets.texture(key);
-            AnimationMeta animation = texture == null || !texture.hasMetadata() ? null : texture.meta().meta(AnimationMeta.class);
+            pack.addBlockTexture(id, path);
+            AnimationMeta animation = texture == null ? null : ImageUtil.animation(texture);
             if (animation != null) {
-                pack.addFlipbookTexture(id, path(key), animation.frameTime());
+                pack.addFlipbookTexture(id, path, animation.frameTime());
                 setFrames(pack.flipbookTextures().get(id), animation);
             }
         });
 
         this.variations.forEach((id, textures) -> pack.addBlockTexture(id, textures.stream().map(texture -> {
             Variations variation = new Variations();
-            variation.path(path(texture.texture()));
+            variation.path(this.assets.bedrockPath(texture.texture()));
             variation.weight(texture.weight());
             return variation;
         }).toList()));
@@ -133,23 +151,23 @@ public final class TerrainAtlas {
         return namespace + ":" + (path.startsWith("block/") ? path.substring("block/".length()) : path);
     }
 
-    /**
-     * Gets where a texture is on Bedrock. Textures from a mod are put there by PackConverter.
-     */
-    private String path(Key texture) {
-        ModInfo owner = this.assets.textureOwner(texture);
-        String path = texture.namespace().equals(Key.MINECRAFT_NAMESPACE) ? bedrockPath(texture) : texture.value();
-
-        int rootEnd = path.indexOf('/');
-        String root = path.substring(0, Math.max(rootEnd, 0));
-        return "textures/"
-                + (root.isEmpty() ? "" : TextureConverter.DIRECTORY_LOCATIONS.getOrDefault(root, root) + "/")
-                + (owner == null ? "" : owner.namespace() + "/")
-                + path.substring(rootEnd + 1);
-    }
-
     private static String bedrockPath(Key texture) {
         return JsonMappings.getMapping("textures").map(texture.value()).getFirst();
+    }
+
+    /**
+     * A texture that is multiplied by a colour.
+     *
+     * @param texture the key of the texture, as used in models
+     * @param tint the colour, as {@code 0xRRGGBB}
+     */
+    private record TintedTexture(@NotNull Key texture, int tint) {
+        /**
+         * Gets what is added to the name of the texture to tell it apart from the one without a tint.
+         */
+        private String suffix() {
+            return this.tint == ImageUtil.UNTINTED ? "" : "_tinted_" + Integer.toHexString(this.tint);
+        }
     }
 
     /**

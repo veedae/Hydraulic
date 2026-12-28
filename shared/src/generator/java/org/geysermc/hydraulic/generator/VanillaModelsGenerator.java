@@ -43,8 +43,6 @@ public final class VanillaModelsGenerator {
     private static final String FROM_ROOT = "(Lnet/minecraft/client/model/geom/ModelPart;)V";
     private static final String LAYER_DEFINITIONS = "net/minecraft/client/model/geom/LayerDefinitions";
     private static final String LAYER_DEFINITION_CLASS = "net/minecraft/client/model/geom/builders/LayerDefinition";
-    private static final String ITEM_TEXTURES = "assets/minecraft/textures/item/";
-    private static final String TEXTURES = "assets/minecraft/textures/";
 
     // Kept as calls, as they are what the converter reads, or what Molang replaces.
     private static final String[] OPAQUE = {
@@ -71,23 +69,11 @@ public final class VanillaModelsGenerator {
         JsonObject layers = new JsonObject();
         JsonObject models = new JsonObject();
         JsonObject states = new JsonObject();
-        int textures = 0;
         for (Path jar : jars) {
             try (JarFile file = new JarFile(jar.toFile())) {
                 Enumeration<JarEntry> entries = file.entries();
                 while (entries.hasMoreElements()) {
                     String name = entries.nextElement().getName();
-                    // Item textures are tiny, and mods reuse them, such as tinting the vanilla egg for spawn eggs.
-                    if (name.startsWith(ITEM_TEXTURES) && name.endsWith(".png")) {
-                        Path texture = output.getParent().resolve(VanillaModels.VANILLA_TEXTURES + name.substring(TEXTURES.length()));
-                        Files.createDirectories(texture.getParent());
-                        try (InputStream in = file.getInputStream(file.getEntry(name))) {
-                            Files.write(texture, in.readAllBytes());
-                        }
-                        textures++;
-                        continue;
-                    }
-
                     if (name.startsWith(RENDER_STATES) && name.endsWith(".class")) {
                         String owner = name.substring(0, name.length() - ".class".length());
                         try (InputStream in = file.getInputStream(file.getEntry(name))) {
@@ -130,7 +116,7 @@ public final class VanillaModelsGenerator {
         Files.createDirectories(output.getParent());
         Files.writeString(output, new Gson().toJson(bundle));
         System.out.println("Wrote " + layers.size() + " vanilla layers, " + locations.size() + " vanilla layer locations, " + models.size()
-            + " vanilla models, " + states.size() + " vanilla render states and " + textures + " vanilla item textures to " + output.getParent());
+            + " vanilla models and " + states.size() + " vanilla render states to " + output.getParent());
     }
 
     private static JsonObject locations(ConduitContext context, VirtualMachine vm) {

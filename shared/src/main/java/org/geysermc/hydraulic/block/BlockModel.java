@@ -9,6 +9,7 @@ import team.unnamed.creative.base.CubeFace;
 import team.unnamed.creative.base.Vector3Float;
 import team.unnamed.creative.model.Element;
 import team.unnamed.creative.model.ElementFace;
+import team.unnamed.creative.model.ItemTransform;
 import team.unnamed.creative.model.Model;
 import team.unnamed.creative.model.ModelTexture;
 
@@ -20,20 +21,22 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * A Java block model, with everything it inherits from its parents.
+ * A Java block or item model, with everything it inherits from its parents.
  *
  * @param key the key of the model
- * @param elementsKey the key of the model that defines the elements, which many models inherit from the same parent
+ * @param shapeKey the key of the model that all elements and display transforms are from. Many models only change the textures of the same parent
  * @param elements the elements, prepared for Bedrock by {@link ElementBaker#prepare}
  * @param textures the texture in each slot, which can be references to other slots
  * @param ambientOcclusion whether the model uses ambient occlusion
+ * @param display how the model is shown as an item
  */
 public record BlockModel(
         @NotNull Key key,
-        @NotNull Key elementsKey,
+        @NotNull Key shapeKey,
         @NotNull List<Element> elements,
         @NotNull Map<String, ModelTexture> textures,
-        boolean ambientOcclusion
+        boolean ambientOcclusion,
+        @NotNull Map<ItemTransform.Type, ItemTransform> display
 ) {
     public static final String PARTICLE = "particle";
 
@@ -54,34 +57,47 @@ public record BlockModel(
     public static BlockModel of(@NotNull ModelStitcher.Provider provider, @NotNull Model model, @NotNull LogListener logListener) {
         Model stitched = new ModelStitcher(provider, model, logListener).stitch();
 
-        Model current = model;
-        Model elementsModel = model.elements().isEmpty() ? null : model;
-        boolean ambientOcclusion = model.ambientOcclusion();
-        while (current.parent() != null && (current = provider.model(current.parent())) != null) {
+        Key shapeKey = null;
+        boolean ambientOcclusion = true;
+        Map<ItemTransform.Type, ItemTransform> display = new EnumMap<>(ItemTransform.Type.class);
+        for (Model current = model; current != null; current = current.parent() == null ? null : provider.model(current.parent())) {
             // Stitching only keeps the ambient occlusion of the model itself
             ambientOcclusion &= current.ambientOcclusion();
-            if (elementsModel == null && !current.elements().isEmpty()) {
-                elementsModel = current;
+            if (shapeKey == null && (!current.elements().isEmpty() || !current.display().isEmpty())) {
+                shapeKey = current.key();
             }
+
+            addDisplay(display, current.display());
         }
 
         Map<String, ModelTexture> textures = new HashMap<>(stitched.textures().variables());
-        List<ModelTexture> layers = stitched.textures().layers();
-        for (int i = 0; i < layers.size(); i++) {
-            textures.put("layer" + i, layers.get(i));
-        }
-
         if (stitched.textures().particle() != null) {
             textures.put(PARTICLE, stitched.textures().particle());
         }
 
         return new BlockModel(
                 model.key(),
-                elementsModel == null ? model.key() : elementsModel.key(),
+                shapeKey == null ? model.key() : shapeKey,
                 ElementBaker.prepare(stitched.elements()),
                 textures,
-                ambientOcclusion
+                ambientOcclusion,
+                display
         );
+    }
+
+    private static void addDisplay(Map<ItemTransform.Type, ItemTransform> display, Map<ItemTransform.Type, ItemTransform> parent) {
+        parent.forEach(display::putIfAbsent);
+
+        // The left hand uses the right one of the same model if it isn't set
+        ItemTransform firstPerson = parent.get(ItemTransform.Type.FIRSTPERSON_RIGHTHAND);
+        if (firstPerson != null) {
+            display.putIfAbsent(ItemTransform.Type.FIRSTPERSON_LEFTHAND, firstPerson);
+        }
+
+        ItemTransform thirdPerson = parent.get(ItemTransform.Type.THIRDPERSON_RIGHTHAND);
+        if (thirdPerson != null) {
+            display.putIfAbsent(ItemTransform.Type.THIRDPERSON_LEFTHAND, thirdPerson);
+        }
     }
 
     /**
@@ -113,7 +129,7 @@ public record BlockModel(
         }
 
         Element cube = Element.element().from(Vector3Float.ZERO).to(new Vector3Float(16, 16, 16)).faces(faces).build();
-        return new BlockModel(key, key, ElementBaker.prepare(List.of(cube)), Map.of(), true);
+        return new BlockModel(key, key, ElementBaker.prepare(List.of(cube)), Map.of(), true, Map.of());
     }
 
     // Models are only resolved once, and comparing all of their elements is slow

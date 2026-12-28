@@ -3,9 +3,13 @@ package org.geysermc.hydraulic.pack;
 import net.kyori.adventure.key.Key;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.geysermc.pack.converter.type.model.ModelStitcher;
+import org.geysermc.pack.converter.type.texture.TextureConverter;
+import org.geysermc.pack.converter.util.JsonMappings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.ResourcePack;
+import team.unnamed.creative.equipment.Equipment;
+import team.unnamed.creative.item.Item;
 import team.unnamed.creative.model.Model;
 import team.unnamed.creative.texture.Texture;
 
@@ -15,9 +19,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The models and textures of every mod and vanilla, as mods often use ones from others.
+ * The assets of every mod and vanilla, as mods often use ones from others.
  */
 public final class ModAssets implements ModelStitcher.Provider {
+    private final Map<Key, Item> items = new HashMap<>();
+    private final Map<Key, Equipment> equipment = new HashMap<>();
     private final Map<Key, Model> models = new HashMap<>();
     private final Map<Key, Texture> textures = new HashMap<>();
     // Only has the textures that are from a mod
@@ -40,8 +46,32 @@ public final class ModAssets implements ModelStitcher.Provider {
     }
 
     private void addAssets(ResourcePack pack) {
+        pack.items().forEach(item -> this.items.putIfAbsent(item.key(), item));
+        pack.equipment().forEach(equipment -> this.equipment.putIfAbsent(equipment.key(), equipment));
         pack.models().forEach(model -> this.models.putIfAbsent(model.key(), model));
         pack.textures().forEach(texture -> this.textures.putIfAbsent(texture.key(), texture));
+    }
+
+    /**
+     * Gets an item definition.
+     *
+     * @param key the key of the item definition
+     * @return the item definition, or null if it doesn't exist
+     */
+    @Nullable
+    public Item item(@NotNull Key key) {
+        return this.items.get(Key.key(key.asString()));
+    }
+
+    /**
+     * Gets the textures that are shown for equipment while it's worn.
+     *
+     * @param key the key of the equipment asset
+     * @return the equipment, or null if it doesn't exist
+     */
+    @Nullable
+    public Equipment equipment(@NotNull Key key) {
+        return this.equipment.get(Key.key(key.asString()));
     }
 
     @Override
@@ -70,6 +100,25 @@ public final class ModAssets implements ModelStitcher.Provider {
     @Nullable
     public ModInfo textureOwner(@NotNull Key key) {
         return this.textureOwners.get(textureFile(key));
+    }
+
+    /**
+     * Gets where a texture is on Bedrock. Textures from a mod are put there by PackConverter, in the pack of that mod.
+     *
+     * @param key the key of the texture, as used in models
+     * @return the path, without the extension
+     */
+    @NotNull
+    public String bedrockPath(@NotNull Key key) {
+        ModInfo owner = textureOwner(key);
+        String path = key.namespace().equals(Key.MINECRAFT_NAMESPACE) ? JsonMappings.getMapping("textures").map(key.value()).getFirst() : key.value();
+
+        int rootEnd = path.indexOf('/');
+        String root = path.substring(0, Math.max(rootEnd, 0));
+        return "textures/"
+                + (root.isEmpty() ? "" : TextureConverter.DIRECTORY_LOCATIONS.getOrDefault(root, root) + "/")
+                + (owner == null ? "" : owner.namespace() + "/")
+                + path.substring(rootEnd + 1);
     }
 
     private static Key textureFile(Key key) {

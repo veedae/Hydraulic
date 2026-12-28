@@ -6,27 +6,12 @@ import org.geysermc.hydraulic.block.CullingRules;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.util.GeoUtil;
-import org.geysermc.pack.converter.util.JsonMappings;
 import org.jetbrains.annotations.NotNull;
-
-import java.util.List;
-import java.util.Map;
 
 @AutoService(PackModule.class)
 public class HydraulicPackModule extends PackModule<HydraulicPackModule> {
     public HydraulicPackModule() {
         this.postProcess(context -> {
-            JsonMappings jsonMappings = JsonMappings.getMapping("textures");
-
-            // Map all item textures files as valid names
-            for (Map.Entry<String, List<String>> entry : jsonMappings.entrySet()) {
-                if (entry.getKey().startsWith("item")) {
-                    for (String str : entry.getValue()) {
-                        context.bedrockResourcePack().addItemTexture(Constants.MOD_ID + ":" + str, "textures/items/" + str.replace("item/", ""));
-                    }
-                }
-            }
-
             GeoUtil.addSharedGeometries(context.bedrockResourcePack());
 
             // Add the culling rules for the shared cube and fluid geometry
