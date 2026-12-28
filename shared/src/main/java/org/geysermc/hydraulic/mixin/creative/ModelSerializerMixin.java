@@ -1,8 +1,11 @@
 package org.geysermc.hydraulic.mixin.creative;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import team.unnamed.creative.base.CubeFace;
 import team.unnamed.creative.model.ItemTransform;
 
 import java.util.Map;
@@ -40,5 +43,24 @@ public class ModelSerializerMixin {
         }
 
         return instance.put(k, v);
+    }
+
+    /**
+     * Minecraft never culls a face with an unknown cullface, but creative would leave the whole face out.
+     */
+    @WrapOperation(
+        method = "readElement",
+        at = @At(
+            value = "INVOKE",
+            target = "Lteam/unnamed/creative/base/CubeFace;valueOf(Ljava/lang/String;)Lteam/unnamed/creative/base/CubeFace;",
+            ordinal = 1
+        )
+    )
+    private static CubeFace ignoreUnknownCullFace(String name, Operation<CubeFace> original) {
+        try {
+            return original.call(name);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }
