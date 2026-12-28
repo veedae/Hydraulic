@@ -1,13 +1,16 @@
 package org.geysermc.hydraulic.util;
 
+import net.minecraft.util.ARGB;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.base.Writable;
 
 import javax.imageio.ImageIO;
+import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
+import java.awt.image.ColorModel;
+import java.awt.image.Raster;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
 /**
@@ -23,10 +26,50 @@ public class ImageUtil {
     @Nullable
     public static BufferedImage read(@NotNull Writable data) {
         try {
-            return ImageIO.read(new ByteArrayInputStream(data.toByteArray()));
+            return read(data.toByteArray());
         } catch (IOException e) {
             return null;
         }
+    }
+
+    /**
+     * Reads an image from the given data.
+     *
+     * @param data the image data, EG a texture
+     * @return the image, or null if it is in an unknown format
+     * @throws IOException if the image couldn't be read
+     */
+    @Nullable
+    public static BufferedImage read(byte @NotNull [] data) throws IOException {
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(data));
+        return image == null ? null : expandGrayscale(image);
+    }
+
+    /**
+     * Gives greyscale images a colour for each pixel, keeping the values as they were stored.
+     * <p>
+     * Java2D sees greyscale images as having linear brightness, so it would draw them brighter than Minecraft does.
+     *
+     * @param image the image
+     * @return the image with colours, or the same image if it already had them
+     */
+    @NotNull
+    public static BufferedImage expandGrayscale(@NotNull BufferedImage image) {
+        ColorModel colors = image.getColorModel();
+        if (colors.getColorSpace().getType() != ColorSpace.TYPE_GRAY) {
+            return image;
+        }
+
+        BufferedImage expanded = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        Raster raster = image.getRaster();
+        int unusedBits = colors.getComponentSize(0) - 8;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                int gray = raster.getSample(x, y, 0) >> unusedBits;
+                expanded.setRGB(x, y, ARGB.color(image.getRGB(x, y) >>> 24, gray, gray, gray));
+            }
+        }
+        return expanded;
     }
 
     /**
