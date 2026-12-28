@@ -1,10 +1,11 @@
 package org.geysermc.hydraulic.block;
 
 import com.google.auto.service.AutoService;
-import net.kyori.adventure.key.Key;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -24,21 +25,23 @@ import org.geysermc.geyser.api.block.custom.nonvanilla.JavaBoundingBox;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineCustomBlocksEvent;
 import org.geysermc.geyser.level.physics.PistonBehavior;
 import org.geysermc.hydraulic.item.CreativeMappings;
+import org.geysermc.hydraulic.item.ItemModels;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.pack.context.PackEventContext;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.pack.context.PackPreProcessContext;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
-import org.geysermc.hydraulic.util.GeoUtil;
 import org.geysermc.hydraulic.util.ImageUtil;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
+import org.geysermc.pack.bedrock.resource.Blocks;
 import org.geysermc.pack.bedrock.resource.Sounds;
 import org.geysermc.pack.converter.pipeline.AssetConverters;
 import org.geysermc.pack.converter.pipeline.ConverterPipeline;
 import org.jetbrains.annotations.NotNull;
 import team.unnamed.creative.ResourcePack;
-import team.unnamed.creative.model.Model;
+import team.unnamed.creative.item.ReferenceItemModel;
 
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -48,11 +51,14 @@ import java.util.Map;
 public class BlockPackModule extends PackModule<BlockPackModule> {
     // TODO: Use destructible_by_mining false for unbreakable blocks once Geyser's API supports it
     private static final float UNBREAKABLE_DESTROY_TIME = 1_000_000f;
+    private static final String ITEM_BLOCK_SUFFIX = "_inventory";
     private static final TransformationComponent NOT_ROTATED = new TransformationComponent(0, 0, 0);
 
     // Mod id -> converter
     private final Map<String, BlockModelConverter> converters = new HashMap<>();
     private final Map<Block, BlockVisuals> visuals = new HashMap<>();
+    // Only has the items that look different to the block they place
+    private final Map<Item, BlockVisual> itemVisuals = new HashMap<>();
 
     public BlockPackModule() {
         this.listenOn(GeyserDefineCustomBlocksEvent.class, this::onDefineCustomBlocks);
@@ -78,6 +84,26 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 this.visuals.put(block, converter.convert(block, null));
             }
         }
+
+        for (Item item : context.registryValues(BuiltInRegistries.ITEM)) {
+            if (item instanceof BlockItem blockItem) {
+                convertItem(context, converter, blockItem);
+            }
+        }
+    }
+
+    private void convertItem(@NotNull PackPreProcessContext<BlockPackModule> context, @NotNull BlockModelConverter converter, @NotNull BlockItem item) {
+        List<ReferenceItemModel> models = ItemModels.inInventory(context.allAssets(), item);
+        if (!converter.hasElements(models)) {
+            return; // It has an icon, or uses the block if there are no models at all
+        }
+
+        BlockVisual visual = converter.convertItem(item, models);
+        BlockVisuals placed = this.visuals.get(item.getBlock());
+        if (placed == null || !visual.equals(placed.states().defaultValue())) {
+            this.itemVisuals.put(item, visual);
+            context.storage().itemBlocks().put(item, BuiltInRegistries.ITEM.getKey(item).withSuffix(ITEM_BLOCK_SUFFIX));
+        }
     }
 
     @Override
@@ -88,14 +114,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
             return List.of();
         }
 
-        // PackConverter only uses the end of the path, so put the whole name there to keep models in different folders apart
-        List<Model> models = converter.geometries().entrySet().stream()
-                .map(entry -> Model.model()
-                        .key(Key.key(GeoUtil.geometryName(entry.getKey())))
-                        .elements(entry.getValue())
-                        .build())
-                .toList();
-        return List.of(AssetConverters.create((pack, context) -> models, AssetConverters.MODEL, AssetConverters.MODEL));
+        return List.of(AssetConverters.create((pack, context) -> converter.geometries(), AssetConverters.MODEL, AssetConverters.MODEL));
     }
 
     private void postProcess(@NotNull PackPostProcessContext<BlockPackModule> context) {
@@ -103,6 +122,13 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
         BlockSounds sounds = BlockSounds.of(context.registryValues(BuiltInRegistries.BLOCK));
         sounds.blocks().forEach(bedrockPack::addBlock);
+        context.storage().itemBlocks().forEach((item, identifier) -> {
+            Blocks placed = sounds.blocks().get(BuiltInRegistries.BLOCK.getKey(((BlockItem) item).getBlock()).toString());
+            if (placed != null) {
+                bedrockPack.addBlock(identifier.toString(), placed);
+            }
+        });
+
         Sounds blockSounds = sounds.sounds();
         if (blockSounds != null && bedrockPack.sounds() != null) {
             bedrockPack.sounds().blockSounds(blockSounds.blockSounds());
@@ -118,7 +144,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
     @Override
     public boolean test(@NotNull PackPostProcessContext<BlockPackModule> context) {
-        return !context.registryValues(BuiltInRegistries.BLOCK).isEmpty();
+        return !context.registryValues(BuiltInRegistries.BLOCK).isEmpty() || !context.storage().itemBlocks().isEmpty();
     }
 
     private void onDefineCustomBlocks(PackEventContext<GeyserDefineCustomBlocksEvent, BlockPackModule> context) {
@@ -129,6 +155,14 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 context.logger().error("Failed to register block {}", BuiltInRegistries.BLOCK.getKey(block), e);
             }
         }
+
+        context.storage().itemBlocks().forEach((item, identifier) -> {
+            try {
+                registerItemBlock(context.event(), (BlockItem) item, identifier);
+            } catch (Exception e) {
+                context.logger().error("Failed to register block {}", identifier, e);
+            }
+        });
     }
 
     private void registerBlock(@NotNull GeyserDefineCustomBlocksEvent event, @NotNull Block block) {
@@ -158,6 +192,29 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     }
 
     /**
+     * Registers a block that is only used to show an item. The client also shows it for a moment
+     * when it's placed, until the server says which block it is.
+     */
+    private void registerItemBlock(@NotNull GeyserDefineCustomBlocksEvent event, @NotNull BlockItem item, @NotNull Identifier identifier) {
+        Block block = item.getBlock();
+        BlockState state = block.defaultBlockState();
+        BlockVisual visual = this.itemVisuals.get(item);
+
+        CustomBlockComponents.Builder components = CustomBlockComponents.builder()
+                .geometry(createGeometry(visual.geometry()))
+                .selectionBox(BlockShapes.selectionBox(state, 0, 0))
+                .collisionBoxes(BlockShapes.collisionBoxes(state, 0, 0));
+        addTextures(components, visual.textures(), renderMethod(block, List.of(visual)));
+
+        event.register(NonVanillaCustomBlockData.builder()
+                .name(identifier.getPath())
+                .namespace(identifier.getNamespace())
+                .includedInCreativeInventory(false)
+                .components(components.build())
+                .build());
+    }
+
+    /**
      * Creates the components of a block that can be different for each of its states.
      */
     private BlockComponents createComponents(@NotNull Block block) {
@@ -165,19 +222,12 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         StateValues<BlockVisual> states = visuals.states();
 
         // Bedrock needs every material instance of a block to share one render method, so pick it across all states
-        String renderMethod = renderMethod(block, states);
-        // Tint colours are registered client side, so guess based on the block type
-        String tintMethod = block instanceof LeavesBlock ? "default_foliage" : "grass";
+        String renderMethod = renderMethod(block, states.values());
 
         BlockComponents components = new BlockComponents();
         components.addProperties(visuals.boneProperties());
-        components.add(states.map(BlockVisual::geometry), (builder, geometry) -> builder.geometry(GeometryComponent.builder()
-                .identifier(geometry.identifier())
-                .culling(geometry.culling())
-                .boneVisibility(geometry.boneVisibility())
-                .build()));
-        components.add(states.map(BlockVisual::textures), (builder, textures) -> textures.forEach((slot, texture) ->
-                builder.materialInstance(slot, createMaterialInstance(texture, renderMethod, tintMethod))));
+        components.add(states.map(BlockVisual::geometry), (builder, geometry) -> builder.geometry(createGeometry(geometry)));
+        components.add(states.map(BlockVisual::textures), (builder, textures) -> addTextures(builder, textures, renderMethod));
 
         // Bedrock rejects transforming the empty geometry (it has no bounds), so only add this to blocks that need it
         StateValues<TransformationComponent> transformations = states.map(visual ->
@@ -248,11 +298,11 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
      * @see <a href="https://wiki.bedrock.dev/blocks/block-visuals-intro#render-methods">Render methods</a>
      *
      * @param block the block
-     * @param states how each state of the block looks
+     * @param visuals how each state of the block looks
      * @return the render method
      */
-    private static String renderMethod(@NotNull Block block, @NotNull StateValues<BlockVisual> states) {
-        ImageUtil.Transparency transparency = states.values().stream()
+    private static String renderMethod(@NotNull Block block, @NotNull Collection<BlockVisual> visuals) {
+        ImageUtil.Transparency transparency = visuals.stream()
                 .map(BlockVisual::transparency)
                 .max(Comparator.naturalOrder())
                 .orElse(ImageUtil.Transparency.OPAQUE);
@@ -273,13 +323,25 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         return "opaque";
     }
 
-    private static MaterialInstance createMaterialInstance(@NotNull BlockTexture texture, @NotNull String renderMethod, @NotNull String tintMethod) {
+    private static GeometryComponent createGeometry(@NotNull BlockGeometry geometry) {
+        return GeometryComponent.builder()
+                .identifier(geometry.identifier())
+                .culling(geometry.culling())
+                .boneVisibility(geometry.boneVisibility())
+                .build();
+    }
+
+    private static void addTextures(@NotNull CustomBlockComponents.Builder components, @NotNull Map<String, BlockTexture> textures, @NotNull String renderMethod) {
+        textures.forEach((slot, texture) -> components.materialInstance(slot, createMaterialInstance(texture, renderMethod)));
+    }
+
+    private static MaterialInstance createMaterialInstance(@NotNull BlockTexture texture, @NotNull String renderMethod) {
         return MaterialInstance.builder()
                 .texture(texture.id())
                 .renderMethod(renderMethod)
                 .faceDimming(texture.shaded())
                 .ambientOcclusionExponent(texture.ambientOcclusion() ? 1.0f : 0.0f)
-                .tintMethod(texture.tinted() ? tintMethod : null)
+                .tintMethod(texture.tintMethod())
                 // Without this the client always uses the first texture of a variations entry
                 .textureVariation(texture.variation())
                 .build();

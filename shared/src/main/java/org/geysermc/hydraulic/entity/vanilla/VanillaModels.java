@@ -31,7 +31,6 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class VanillaModels {
     public static final String RESOURCE = "hydraulic/vanilla-models.json";
-    public static final String VANILLA_TEXTURES = "vanilla/textures/";
     public static final String MODEL_LAYERS = "net/minecraft/client/model/geom/ModelLayers";
     private static final String CONSTRUCTOR = "<init>";
 
@@ -88,21 +87,6 @@ public final class VanillaModels {
         empty.add("layers", new JsonObject());
         empty.add("models", new JsonObject());
         return new VanillaModels(empty);
-    }
-
-    /**
-     * Reads a vanilla texture shipped with Hydraulic.
-     *
-     * @param path the texture's path within {@code textures}, such as {@code item/egg}, without the extension
-     * @return the PNG, or null if it isn't bundled
-     */
-    public static byte @Nullable [] texture(@NotNull String path) {
-        String resource = "hydraulic/" + VANILLA_TEXTURES + (path.endsWith(".png") ? path : path + ".png");
-        try (InputStream stream = VanillaModels.class.getClassLoader().getResourceAsStream(resource)) {
-            return stream == null ? null : stream.readAllBytes();
-        } catch (IOException e) {
-            return null;
-        }
     }
 
     /**
