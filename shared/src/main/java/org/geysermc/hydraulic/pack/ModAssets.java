@@ -35,6 +35,7 @@ public final class ModAssets implements ModelStitcher.Provider {
     private final Map<Key, Texture> textures = new HashMap<>();
     // Only has the textures that are from a mod
     private final Map<Key, ModInfo> textureOwners = new HashMap<>();
+    private final RenamedSprites renamedSprites = new RenamedSprites();
 
     /**
      * @param mods the mods. If multiple have the same asset, the last one is used, like on Java.
@@ -63,6 +64,7 @@ public final class ModAssets implements ModelStitcher.Provider {
         pack.equipment().forEach(equipment -> this.equipment.putIfAbsent(equipment.key(), equipment));
         pack.models().forEach(model -> this.models.putIfAbsent(model.key(), model));
         pack.textures().forEach(texture -> this.textures.putIfAbsent(texture.key(), texture));
+        pack.atlases().forEach(this.renamedSprites::add);
     }
 
     /**
@@ -76,6 +78,7 @@ public final class ModAssets implements ModelStitcher.Provider {
         pack.equipment().forEach(equipment -> this.equipment.put(equipment.key(), equipment));
         pack.models().forEach(model -> this.models.put(model.key(), model));
         pack.textures().forEach(texture -> this.textures.put(texture.key(), texture));
+        pack.atlases().forEach(this.renamedSprites::add);
     }
 
     /**
@@ -147,7 +150,7 @@ public final class ModAssets implements ModelStitcher.Provider {
      */
     @Nullable
     public Texture texture(@NotNull Key key) {
-        return this.textures.get(textureFile(key));
+        return this.textures.get(textureFile(this.renamedSprites.original(key, this::hasTexture)));
     }
 
     /**
@@ -158,7 +161,7 @@ public final class ModAssets implements ModelStitcher.Provider {
      */
     @Nullable
     public ModInfo textureOwner(@NotNull Key key) {
-        return this.textureOwners.get(textureFile(key));
+        return this.textureOwners.get(textureFile(this.renamedSprites.original(key, this::hasTexture)));
     }
 
     /**
@@ -169,8 +172,9 @@ public final class ModAssets implements ModelStitcher.Provider {
      */
     @NotNull
     public String bedrockPath(@NotNull Key key) {
-        ModInfo owner = textureOwner(key);
-        String path = key.namespace().equals(Key.MINECRAFT_NAMESPACE) ? JsonMappings.getMapping("textures").map(key.value()).getFirst() : key.value();
+        Key original = this.renamedSprites.original(key, this::hasTexture);
+        ModInfo owner = textureOwner(original);
+        String path = original.namespace().equals(Key.MINECRAFT_NAMESPACE) ? JsonMappings.getMapping("textures").map(original.value()).getFirst() : original.value();
 
         int rootEnd = path.indexOf('/');
         String root = path.substring(0, Math.max(rootEnd, 0));
@@ -178,6 +182,10 @@ public final class ModAssets implements ModelStitcher.Provider {
                 + (root.isEmpty() ? "" : TextureConverter.DIRECTORY_LOCATIONS.getOrDefault(root, root) + "/")
                 + (owner == null ? "" : owner.namespace() + "/")
                 + path.substring(rootEnd + 1);
+    }
+
+    private boolean hasTexture(Key key) {
+        return this.textures.containsKey(textureFile(key));
     }
 
     private static Key textureFile(Key key) {
