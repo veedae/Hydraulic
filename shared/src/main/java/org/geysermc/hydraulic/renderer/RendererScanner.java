@@ -25,12 +25,14 @@ public final class RendererScanner {
     private static final String BUILD = "build";
     private static final String REGISTER = "register";
     private static final String FLUID_MODEL = "net/minecraft/client/renderer/block/FluidModel$Unbaked";
+    private static final String SKULL_TYPE = "net/minecraft/world/level/block/SkullBlock$Type";
     private static final String LAYER_LOCATION = "net/minecraft/client/model/geom/ModelLayerLocation";
 
     private final String provider;
     private final List<ModelLayerRegistration> layers = new ArrayList<>();
     private final List<Renderer> renderers = new ArrayList<>();
     private final List<FluidModel> fluidModels = new ArrayList<>();
+    private final List<SkullModel> skullModels = new ArrayList<>();
     private final List<EntityTypeBuild> entityTypes = new ArrayList<>();
 
     /**
@@ -42,9 +44,14 @@ public final class RendererScanner {
     public RendererScanner(@NotNull ConduitContext conduit, @NotNull String provider) {
         this.provider = provider;
         new CallScanner(conduit.classLoader(), (owner, name, descriptor) ->
-                isLayer(name, descriptor) || this.isRenderer(name, descriptor) || isFluidModel(name, descriptor) || isEntityType(owner, name), call -> {
+                isLayer(name, descriptor) || this.isRenderer(name, descriptor) || isFluidModel(name, descriptor) || isSkullModel(name, descriptor)
+                        || isEntityType(owner, name), call -> {
             if (isFluidModel(call.name(), call.descriptor())) {
                 this.fluidModels.add(fluidModel(call.descriptor(), call.args()));
+                return;
+            } else if (isSkullModel(call.name(), call.descriptor())) {
+                int count = call.args().size();
+                this.skullModels.add(new SkullModel(call.args().get(count - 3), call.args().get(count - 2), call.args().getLast()));
                 return;
             }
 
@@ -88,6 +95,11 @@ public final class RendererScanner {
         return new FluidModel(fluids, model);
     }
 
+    // The type comes first, and then the texture and the model in any order
+    private static boolean isSkullModel(String name, String descriptor) {
+        return name.startsWith(REGISTER) && descriptor.startsWith("(L" + SKULL_TYPE + ";") && Type.getArgumentCount(descriptor) == 3;
+    }
+
     private static boolean isEntityType(String owner, String name) {
         return owner.equals(ENTITY_TYPE_BUILDER) && name.equals(BUILD);
     }
@@ -127,6 +139,16 @@ public final class RendererScanner {
     }
 
     /**
+     * Gets the models of skulls that are registered.
+     *
+     * @return the registrations, in order
+     */
+    @NotNull
+    public List<SkullModel> skullModels() {
+        return this.skullModels;
+    }
+
+    /**
      * Gets the entity types that are built.
      *
      * @return the entity types, in order
@@ -143,6 +165,16 @@ public final class RendererScanner {
      * @param model the {@code FluidModel.Unbaked}
      */
     public record FluidModel(@NotNull List<Value> registeredWith, @NotNull Value model) {
+    }
+
+    /**
+     * A model of a skull that is registered.
+     *
+     * @param type the {@code SkullBlock.Type}
+     * @param first the texture or the model
+     * @param second the other one of those
+     */
+    public record SkullModel(@NotNull Value type, @NotNull Value first, @NotNull Value second) {
     }
 
     /**
