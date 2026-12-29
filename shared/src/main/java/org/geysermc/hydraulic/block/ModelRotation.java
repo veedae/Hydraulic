@@ -2,8 +2,10 @@ package org.geysermc.hydraulic.block;
 
 import net.kyori.adventure.key.Key;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import org.jetbrains.annotations.NotNull;
 import team.unnamed.creative.blockstate.Variant;
 
@@ -64,6 +66,21 @@ public record ModelRotation(int x, int y, int z, boolean uvLock) {
             };
         }
         return new ModelRotation(0, y, 0, false);
+    }
+
+    /**
+     * Gets the rotation that the models of doors usually have, which face east.
+     *
+     * @param state the state of the door
+     * @return the rotation
+     */
+    @NotNull
+    public static ModelRotation ofDoor(@NotNull BlockState state) {
+        int y = fromNorth(state.getValue(DoorBlock.FACING)) - 90;
+        if (state.getValue(DoorBlock.OPEN)) {
+            y += state.getValue(DoorBlock.HINGE) == DoorHingeSide.LEFT ? 90 : -90;
+        }
+        return new ModelRotation(0, Math.floorMod(y, 360), 0, false);
     }
 
     private static int fromNorth(Direction direction) {

@@ -5,9 +5,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -34,6 +36,19 @@ class ModelRotationTest {
         assertRotation(180, 0, rod.setValue(BlockStateProperties.FACING, Direction.DOWN));
         assertRotation(90, 0, rod.setValue(BlockStateProperties.FACING, Direction.NORTH));
         assertRotation(90, 90, rod.setValue(BlockStateProperties.FACING, Direction.EAST));
+    }
+
+    @Test
+    void doorsAreRotatedLikeVanillaOnes() {
+        BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HINGE, DoorHingeSide.LEFT);
+        assertDoor(0, door.setValue(DoorBlock.FACING, Direction.EAST));
+        assertDoor(270, door.setValue(DoorBlock.FACING, Direction.NORTH));
+        assertDoor(90, door.setValue(DoorBlock.FACING, Direction.EAST).setValue(DoorBlock.OPEN, true));
+        assertDoor(270, door.setValue(DoorBlock.FACING, Direction.EAST).setValue(DoorBlock.OPEN, true).setValue(DoorBlock.HINGE, DoorHingeSide.RIGHT));
+    }
+
+    private static void assertDoor(int y, BlockState state) {
+        assertEquals(new ModelRotation(0, y, 0, false), ModelRotation.ofDoor(state));
     }
 
     @Test

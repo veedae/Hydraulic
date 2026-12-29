@@ -9,10 +9,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.geysermc.hydraulic.item.ItemModels;
 import org.geysermc.hydraulic.pack.PackLogListener;
@@ -150,7 +152,12 @@ public final class BlockModelConverter {
             // Mods only add models to an invisible block if its renderer uses them, e.g. to move them
             List<Part> parts = shown.isEmpty() ? models : shown;
             boolean undrawn = !invisible && state.hasBlockEntity() && parts.stream().allMatch(part -> part.model().elements().isEmpty());
-            return undrawn ? withItemModel(state, parts, definition) : parts;
+            if (!undrawn) {
+                return parts;
+            }
+
+            Part door = state.getBlock() instanceof DoorBlock && !parts.isEmpty() ? door(state, parts.getFirst()) : null;
+            return door == null ? withItemModel(state, parts, definition) : List.of(door);
         });
         if (stateParts.values().stream().anyMatch(parts -> parts.size() > 1)) {
             return combineParts(id, block, stateParts);
@@ -296,6 +303,22 @@ public final class BlockModelConverter {
         parts.removeIf(part -> part.model() == BlockModel.MISSING || part.model().elements().isEmpty());
         parts.add(new Part(drawn.model(), drawn.rotation(), List.of(), drawn.tints()));
         return parts;
+    }
+
+    /**
+     * Shows a door that moves in its own way, like the ones of Create, as one that opens like others. Those have models
+     * for that next to the one with their particles.
+     */
+    @Nullable
+    private Part door(BlockState state, Part particles) {
+        Key key = particles.model().key();
+        if (!key.value().endsWith("/" + BlockModel.PARTICLE)) {
+            return null;
+        }
+
+        String half = state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? "block_bottom" : "block_top";
+        BlockModel model = model(Key.key(key.namespace(), key.value().substring(0, key.value().length() - BlockModel.PARTICLE.length()) + half));
+        return model == BlockModel.MISSING ? null : new Part(model, ModelRotation.ofDoor(state), List.of(), particles.tints());
     }
 
     /**
