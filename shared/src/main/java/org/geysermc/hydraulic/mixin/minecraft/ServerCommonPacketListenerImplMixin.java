@@ -23,6 +23,7 @@ import org.geysermc.hydraulic.entity.VanillaLookalikes;
 import org.geysermc.hydraulic.entity.runtime.SyncedValues;
 import org.geysermc.hydraulic.menu.BedrockMenu;
 import org.geysermc.hydraulic.particle.ModdedParticles;
+import org.geysermc.hydraulic.util.VanillaIds;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -68,7 +69,7 @@ public abstract class ServerCommonPacketListenerImplMixin {
         boolean unreadable = switch (packet) {
             case ClientboundOpenScreenPacket opened -> BedrockMenu.isModded(opened.getType());
             case ClientboundContainerSetSlotPacket slot -> slot.getContainerId() == InventoryMenu.CONTAINER_ID && slot.getSlot() >= INVENTORY_SLOTS;
-            default -> false;
+            default -> hydraulic$isAddedToProtocol(packet);
         };
 
         if (unreadable && this.hydraulic$isBedrock()) {
@@ -97,7 +98,9 @@ public abstract class ServerCommonPacketListenerImplMixin {
         if (packet instanceof ClientboundBundlePacket bundle) {
             List<Packet<? super ClientGamePacketListener>> packets = new ArrayList<>();
             for (Packet<? super ClientGamePacketListener> inner : bundle.subPackets()) {
-                packets.add((Packet<? super ClientGamePacketListener>) this.hydraulic$translate(inner));
+                if (!hydraulic$isAddedToProtocol(inner)) {
+                    packets.add((Packet<? super ClientGamePacketListener>) this.hydraulic$translate(inner));
+                }
             }
 
             return new ClientboundBundlePacket(packets);
@@ -146,6 +149,12 @@ public abstract class ServerCommonPacketListenerImplMixin {
     @Unique
     private boolean hydraulic$isBedrock() {
         return GeyserApi.api().isBedrockPlayer(((ServerCommonPacketListenerImpl) (Object) this).getOwner().id());
+    }
+
+    // Mods normally use custom payloads, which Geyser ignores, but some add packets of their own
+    @Unique
+    private static boolean hydraulic$isAddedToProtocol(Packet<?> packet) {
+        return !VanillaIds.isVanilla(packet.type().id());
     }
 
     @Unique
