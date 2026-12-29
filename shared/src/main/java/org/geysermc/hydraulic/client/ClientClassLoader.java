@@ -138,7 +138,7 @@ public abstract class ClientClassLoader extends ClassLoader {
     }
 
     /**
-     * Checks whether a class can't be used on a server, as it or a class it extends isn't there. The ones Hydraulic
+     * Checks whether a class can't be used on a server, as it or something it extends isn't there. The ones Hydraulic
      * replaces can be used, and so can those this loader takes client code out of.
      *
      * @param type the internal name of the class, or the descriptor of an array of it
@@ -155,10 +155,14 @@ public abstract class ClientClassLoader extends ClassLoader {
             byte[] bytes = this.read(name);
             known = bytes == null
                     ? CLIENT_PACKAGES.stream().anyMatch(name::startsWith) || this.getParent().getResource(name + ".class") == null
-                    : !this.usesClientCode(name, bytes) && this.isMissing(new ClassReader(bytes).getSuperName());
+                    : !this.usesClientCode(name, bytes) && this.extendsMissing(new ClassReader(bytes));
             this.missing.put(name, known);
         }
         return known;
+    }
+
+    private boolean extendsMissing(ClassReader type) {
+        return this.isMissing(type.getSuperName()) || Arrays.stream(type.getInterfaces()).anyMatch(this::isMissing);
     }
 
     final boolean isReplaced(@NotNull String name) {
