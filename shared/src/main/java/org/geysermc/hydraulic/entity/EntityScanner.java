@@ -54,8 +54,6 @@ public final class EntityScanner {
     private static final String DEFAULT_LAYER = "main";
     private static final String VARIABLES = "hyd";
     private static final String BABY = "baby";
-    // How large Geyser makes the babies of modded entities
-    private static final float BABY_SCALE = 0.5f;
     private static final Summary NOTHING = new Summary(null, List.of(), List.of());
     private static final String IS_CLIENT_SIDE = "isClientSide";
     private static final Set<String> STATE_CALLS = Set.of("start", "startIfStopped", "animateWhen", "stop", "fastForward");
@@ -366,8 +364,6 @@ public final class EntityScanner {
 
         CustomEntity.Baby baby = null;
         if (babyModel != null) {
-            // Geyser makes babies smaller, which their own model already is
-            babyModel = babyModel.scaled(1 / BABY_SCALE);
             RendererPose babyPose = pose(renderer, babyModel);
             baby = new CustomEntity.Baby(babyPose.model(), this.animation(vm, renderer, babyBinding, babyModel, babyPose, BABY, state));
         }
