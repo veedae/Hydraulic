@@ -1,7 +1,6 @@
 package org.geysermc.hydraulic.pack;
 
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
-import com.google.gson.Gson;
 import com.mojang.logging.LogUtils;
 import org.apache.commons.lang3.tuple.Pair;
 import org.geysermc.event.PostOrder;
@@ -16,12 +15,8 @@ import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.geysermc.hydraulic.storage.ModStorage;
 import org.geysermc.hydraulic.util.FormatUtil;
 import org.geysermc.hydraulic.util.PackUtil;
-import org.geysermc.pack.bedrock.resource.Manifest;
 import org.slf4j.Logger;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,14 +25,12 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.zip.ZipFile;
 
 /**
  * Listens for events related to packs.
  */
 public class PackListener {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Gson GSON = new Gson();
     private static final ExecutorService THREAD_POOL;
 
     private static volatile boolean converting;
@@ -140,20 +133,7 @@ public class PackListener {
      * @return {@code true} if the pack needs to be converted.
      */
     private boolean checkNeedsConversion(ModInfo mod, Path packPath) {
-        // Read the uuid from the pack manifest
-        String packUUID;
-        try (
-            ZipFile zip = new ZipFile(packPath.toFile());
-            InputStream inputStream = zip.getInputStream(zip.getEntry("manifest.json"));
-            InputStreamReader inputStreamReader = new InputStreamReader(inputStream)
-        ) {
-            packUUID = GSON.fromJson(inputStreamReader, Manifest.class).header().uuid();
-        } catch (IOException e) {
-            return true;
-        }
-
-        String modUUID = PackUtil.getPackUUID(mod).toString();
-
-        return !modUUID.equals(packUUID);
+        String packUUID = PackUtil.readPackUUID(packPath);
+        return packUUID == null || !packUUID.equals(PackUtil.getPackUUID(mod).toString());
     }
 }
