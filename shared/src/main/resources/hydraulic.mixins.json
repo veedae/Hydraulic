@@ -7,6 +7,7 @@
     "minecraft.EntityInvoker",
     "minecraft.ServerCommonPacketListenerImplMixin",
     "minecraft.ServerWatchdogMixin",
+    "minecraft.SynchedEntityDataAccessor",
     "conduit.CallScannerMixin",
     "conduit.SummarizerMixin",
     "converter.ModelConverterMixin",
