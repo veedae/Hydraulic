@@ -27,6 +27,8 @@ public final class StateProperties implements AnimationCompiler.StateResolver {
     private static final Value EXTRACTED = new Value.Parameter(1);
     private static final Value PARTIAL_TICK = new Value.Parameter(2);
     private static final Value ENTITY = new Value.Parameter(0);
+    // Stands for the entity while render state fields are replaced, as both of them are the first parameter
+    private static final Value REPLACED_ENTITY = new Value.Unknown("entity");
     private static final String LIVING_ENTITY = "net/minecraft/world/entity/LivingEntity";
     private static final String ENTITY_CLASS = "net/minecraft/world/entity/Entity";
 
@@ -204,11 +206,11 @@ public final class StateProperties implements AnimationCompiler.StateResolver {
                 }
 
                 // Animations are posed at the latest tick, so interpolation lands on its end.
-                return Values.map(assigned, inner -> PARTIAL_TICK.equals(inner) ? Value.literal(1f) : inner);
+                return Values.map(assigned, inner -> PARTIAL_TICK.equals(inner) ? Value.literal(1f) : ENTITY.equals(inner) ? REPLACED_ENTITY : inner);
             }
             return node;
         });
-        return failed[0] ? null : mapped;
+        return failed[0] ? null : Values.map(mapped, node -> REPLACED_ENTITY.equals(node) ? ENTITY : node);
     }
 
     @NotNull
