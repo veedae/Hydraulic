@@ -1,6 +1,9 @@
 package org.geysermc.hydraulic.block;
 
 import net.kyori.adventure.key.Key;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jetbrains.annotations.NotNull;
 import team.unnamed.creative.blockstate.Variant;
 
@@ -24,6 +27,47 @@ public record ModelRotation(int x, int y, int z, boolean uvLock) {
     @NotNull
     public static ModelRotation of(@NotNull Variant variant) {
         return new ModelRotation(variant.x(), variant.y(), variant instanceof ExtendedVariant extended ? extended.hydraulic$z() : 0, variant.uvLock());
+    }
+
+    /**
+     * Gets the rotation that blocks usually have for the direction they are in. Those that can go up or down
+     * have an upright model, and others one that faces north.
+     *
+     * @param state the state of the block
+     * @return the rotation
+     */
+    @NotNull
+    public static ModelRotation of(@NotNull BlockState state) {
+        if (state.hasProperty(BlockStateProperties.AXIS)) {
+            return switch (state.getValue(BlockStateProperties.AXIS)) {
+                case X -> new ModelRotation(90, 90, 0, false);
+                case Y -> NONE;
+                case Z -> new ModelRotation(90, 0, 0, false);
+            };
+        }
+
+        if (state.hasProperty(BlockStateProperties.FACING)) {
+            Direction facing = state.getValue(BlockStateProperties.FACING);
+            return switch (facing) {
+                case UP -> NONE;
+                case DOWN -> new ModelRotation(180, 0, 0, false);
+                default -> new ModelRotation(90, fromNorth(facing), 0, false);
+            };
+        }
+
+        int y = state.hasProperty(BlockStateProperties.HORIZONTAL_FACING) ? fromNorth(state.getValue(BlockStateProperties.HORIZONTAL_FACING)) : 0;
+        if (state.hasProperty(BlockStateProperties.ATTACH_FACE)) {
+            return switch (state.getValue(BlockStateProperties.ATTACH_FACE)) {
+                case FLOOR -> new ModelRotation(0, y, 0, false);
+                case WALL -> new ModelRotation(90, y, 0, false);
+                case CEILING -> new ModelRotation(180, y, 0, false);
+            };
+        }
+        return new ModelRotation(0, y, 0, false);
+    }
+
+    private static int fromNorth(Direction direction) {
+        return ((int) direction.toYRot() + 180) % 360;
     }
 
     /**

@@ -1,5 +1,6 @@
 package org.geysermc.hydraulic.block;
 
+import com.google.common.collect.ImmutableMap;
 import com.google.gson.JsonObject;
 import net.kyori.adventure.key.Key;
 import net.minecraft.core.Direction;
@@ -131,7 +132,7 @@ public final class BlockModelConverter {
         BlockTints tints = tints(block);
         Map<List<MultiVariant>, List<Part>> variantParts = new HashMap<>();
         DrawnModels drawn = new DrawnModels(HydraulicKey.of(id), this.defaultDisplay);
-        StateValues<List<Part>> parts = StateValues.of(block, state -> {
+        StateValues<List<Part>> stateParts = StateValues.of(block, state -> {
             boolean invisible = state.getRenderShape() == RenderShape.INVISIBLE;
             List<Part> models = List.of();
             if (!invisible || state.hasBlockEntity()) {
@@ -140,19 +141,21 @@ public final class BlockModelConverter {
 
             List<Part> shown = withDrawn(drawn, state, invisible ? List.of() : models);
             // Mods only add models to an invisible block if its renderer uses them, e.g. to move them
-            return shown.isEmpty() ? models : shown;
+            List<Part> parts = shown.isEmpty() ? models : shown;
+            boolean undrawn = !invisible && state.hasBlockEntity() && parts.stream().allMatch(part -> part.model().elements().isEmpty());
+            return undrawn ? withItemModel(state, parts, definition) : parts;
         });
-        if (parts.values().stream().anyMatch(stateParts -> stateParts.size() > 1)) {
-            return combineParts(id, block, parts);
+        if (stateParts.values().stream().anyMatch(parts -> parts.size() > 1)) {
+            return combineParts(id, block, stateParts);
         }
 
         if (block instanceof LiquidBlock) {
-            return new BlockVisuals(StateValues.of(block, state -> fluid(state, parts.get(state))), Set.of());
+            return new BlockVisuals(StateValues.of(block, state -> fluid(state, stateParts.get(state))), Set.of());
         }
 
         Map<List<Part>, BlockVisual> visuals = new HashMap<>();
         return new BlockVisuals(StateValues.of(block, state ->
-                withCulling(state, visuals.computeIfAbsent(parts.get(state), stateParts -> single(block, stateParts.isEmpty() ? null : stateParts.getFirst())))
+                withCulling(state, visuals.computeIfAbsent(stateParts.get(state), parts -> single(block, parts.isEmpty() ? null : parts.getFirst())))
         ), Set.of());
     }
 
@@ -292,6 +295,21 @@ public final class BlockModelConverter {
         return parts;
     }
 
+    /**
+     * Shows a block that is only drawn by code that can't be used like its item, in the direction of the block.
+     */
+    private List<Part> withItemModel(BlockState state, List<Part> parts, @Nullable StateDefinition definition) {
+        BlockModel model = itemModel(item(state.getBlock()));
+        if (model == null) {
+            return parts;
+        }
+
+        // The code also turns the block if its file doesn't
+        boolean turnedByFile = !parts.isEmpty() && definition != null && definition.hasRotations();
+        ModelRotation rotation = turnedByFile ? parts.getFirst().rotation() : ModelRotation.of(state);
+        return List.of(new Part(model, rotation, List.of(), tints(state.getBlock())));
+    }
+
     @Nullable
     private BlockModel itemModel(Item item) {
         return ItemModels.inInventory(this.context.allAssets(), item).stream()
@@ -404,7 +422,7 @@ public final class BlockModelConverter {
         BlockTexture flowTexture = new BlockTexture(this.atlas.add(flow), null, true, true, false);
 
         BlockGeometry geometry = new BlockGeometry(GeoUtil.fluidGeometry(state.getValue(LiquidBlock.LEVEL)), CullingRules.FLUID);
-        return new BlockVisual(geometry, 0, 0, Map.of(DEFAULT_MATERIAL, flowTexture, "up", stillTexture, "down", stillTexture), transparency(still));
+        return new BlockVisual(geometry, 0, 0, ImmutableMap.of(DEFAULT_MATERIAL, flowTexture, "up", stillTexture, "down", stillTexture), transparency(still));
     }
 
     /**

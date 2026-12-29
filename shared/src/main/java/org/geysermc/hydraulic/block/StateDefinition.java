@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * A blockstate file, which decides the models that are drawn for each state of a block.
@@ -25,6 +26,17 @@ public final class StateDefinition {
     public StateDefinition(@NotNull BlockState state) {
         state.variants().forEach((key, variant) -> this.variants.put(parseProperties(key), variant));
         this.multipart = state.multipart();
+    }
+
+    /**
+     * Checks if the model is rotated in any state of the block.
+     *
+     * @return whether there is a variant with a rotation
+     */
+    public boolean hasRotations() {
+        return Stream.concat(this.variants.values().stream(), this.multipart.stream().map(Selector::variant))
+                .flatMap(variant -> variant.variants().stream())
+                .anyMatch(variant -> !ModelRotation.of(variant).equals(ModelRotation.NONE));
     }
 
     /**

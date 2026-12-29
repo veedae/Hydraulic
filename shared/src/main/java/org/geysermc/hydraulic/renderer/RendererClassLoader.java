@@ -22,6 +22,8 @@ final class RendererClassLoader extends ClientClassLoader {
     private static final String RENDERER = CLIENT + "renderer/";
     private static final String BLAZE3D = "com/mojang/blaze3d/";
     private static final String HYDRAULIC = Type.getInternalName(RendererClassLoader.class).replace(RendererClassLoader.class.getSimpleName(), "");
+    // Where mods keep classes that only the client needs, which refer to each other
+    private static final String CLIENT_PACKAGE = "/client/";
     // Hydraulic's own classes that use the client's
     private static final String DRAWING = HYDRAULIC + "client/";
 
@@ -74,7 +76,7 @@ final class RendererClassLoader extends ClientClassLoader {
         int nested = name.indexOf('$');
         byte[] outer = nested < 0 ? null : this.read(name.substring(0, nested));
         byte[] checked = outer == null ? bytes : outer;
-        return this.isForClient(checked) && !this.isShared(checked);
+        return (name.contains(CLIENT_PACKAGE) || this.isForClient(checked)) && !this.isShared(checked);
     }
 
     /**
