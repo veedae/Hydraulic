@@ -55,10 +55,10 @@ public class ParticlePackModule extends PackModule<ParticlePackModule> {
             return;
         }
 
-        Map<Identifier, Value> providers;
+        Map<Identifier, List<Value>> providers;
         ConduitContext conduit = ConduitUtil.open(context.hydraulic(), context.mod());
         try (URLClassLoader _ = conduit.classLoader()) {
-            providers = ParticleScanner.scan(conduit, context.hydraulic().particleProviderInfo(), context.logger());
+            providers = ParticleScanner.scan(conduit, context.logger());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -67,24 +67,29 @@ public class ParticlePackModule extends PackModule<ParticlePackModule> {
             this.factories = new ParticleFactories(context.hydraulic().getPackManager().vanillaClasses()::get);
         }
 
-        textures.keySet().removeIf(type -> !this.register(type, providers.get(type), textures.get(type).size(), context.logger()));
+        textures.keySet().removeIf(type -> !this.register(type, providers.getOrDefault(type, List.of()), textures.get(type).size(), context.logger()));
         this.particles.put(context.mod().id(), textures);
         context.logger().info("Particles to convert: {} in mod {}", textures.size(), context.mod().id());
     }
 
-    private boolean register(@NotNull Identifier type, Value provider, int textures, @NotNull Logger logger) {
-        if (provider == null) {
-            logger.warn("Could not find what shows the particle {}", type);
-            return false;
+    private boolean register(@NotNull Identifier type, @NotNull List<Value> providers, int textures, @NotNull Logger logger) {
+        // Mods that are made for multiple platforms have a provider for each, and only this platform's can be used
+        Throwable reason = null;
+        for (Value provider : providers) {
+            try {
+                ModdedParticles.register(BuiltInRegistries.PARTICLE_TYPE.getValue(type), this.factories.create(provider, textures));
+                return true;
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                reason = e;
+            }
         }
 
-        try {
-            ModdedParticles.register(BuiltInRegistries.PARTICLE_TYPE.getValue(type), this.factories.create(provider, textures));
-            return true;
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            logger.warn("Could not use what shows the particle {}", type, e);
-            return false;
+        if (reason == null) {
+            logger.warn("Could not find what shows the particle {}", type);
+        } else {
+            logger.warn("Could not use what shows the particle {}", type, reason);
         }
+        return false;
     }
 
     private void postProcess(@NotNull PackPostProcessContext<ParticlePackModule> context) {

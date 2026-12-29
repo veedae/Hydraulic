@@ -10,8 +10,6 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforgespi.language.IModInfo;
 import net.neoforged.neoforgespi.locating.IModFile;
-import org.geysermc.hydraulic.neoforge.particle.RegisterParticleProviders;
-import org.geysermc.hydraulic.particle.ParticleProviderRegistryInfo;
 import org.geysermc.hydraulic.platform.HydraulicBootstrap;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.jetbrains.annotations.NotNull;
@@ -140,11 +138,6 @@ public class HydraulicNeoForgeBootstrap implements HydraulicBootstrap {
     @Override
     public void registerServerTick(Consumer<MinecraftServer> listenerAction) {
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> listenerAction.accept(event.getServer()));
-    }
-
-    @Override
-    public ParticleProviderRegistryInfo particleProviderInfo() {
-        return new ParticleProviderRegistryInfo(RegisterParticleProviders.class, () -> RegisterParticleProviders.CAPTURE);
     }
 
     private static boolean ignoreMod(IModInfo mod) {
