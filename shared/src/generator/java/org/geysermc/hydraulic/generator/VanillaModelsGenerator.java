@@ -2,18 +2,14 @@ package org.geysermc.hydraulic.generator;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import net.minecraft.client.model.geom.ModelLayers;
 import org.geysermc.conduit.ConduitContext;
-import org.geysermc.conduit.Conduits;
 import org.geysermc.conduit.Summary;
-import org.geysermc.conduit.Trace;
-import org.geysermc.conduit.Value;
 import org.geysermc.conduit.VirtualMachine;
 import org.geysermc.conduit.VirtualMachineFactory;
-import org.geysermc.hydraulic.entity.EntityModelExtractor;
-import org.geysermc.hydraulic.entity.JavaEntityModel;
+import org.geysermc.hydraulic.entity.RendererReader;
 import org.geysermc.hydraulic.entity.animation.RenderStateDefaults;
-import org.geysermc.hydraulic.entity.conduit.Identifier;
-import org.geysermc.hydraulic.entity.conduit.ModelLayerLocation;
+import org.geysermc.hydraulic.entity.animation.Values;
 import org.geysermc.hydraulic.entity.vanilla.SummaryCodec;
 import org.geysermc.hydraulic.entity.vanilla.VanillaModels;
 
@@ -37,12 +33,10 @@ import java.util.jar.JarFile;
  */
 public final class VanillaModelsGenerator {
     private static final String MODELS = "net/minecraft/client/model/";
-    private static final String RENDER_STATES = "net/minecraft/client/renderer/entity/state/";
+    private static final String RENDERERS = "net/minecraft/client/renderer/entity/";
+    private static final String RENDER_STATES = RENDERERS + "state/";
     private static final String GEOMETRY = "net/minecraft/client/model/geom/";
-    private static final String LAYER_DEFINITION = "Lnet/minecraft/client/model/geom/builders/LayerDefinition;";
     private static final String FROM_ROOT = "(Lnet/minecraft/client/model/geom/ModelPart;)V";
-    private static final String LAYER_DEFINITIONS = "net/minecraft/client/model/geom/LayerDefinitions";
-    private static final String LAYER_DEFINITION_CLASS = "net/minecraft/client/model/geom/builders/LayerDefinition";
 
     // Kept as calls, as they are what the converter reads, or what Molang replaces.
     private static final String[] OPAQUE = {
@@ -53,22 +47,27 @@ public final class VanillaModelsGenerator {
         "net.minecraft.client.model.EntityModel"
     };
 
-    // Kept as calls when reading which factory builds each of vanilla's layer locations.
-    private static final String[] FACTORIES = {
-        "net.minecraft.util.Mth",
+    // Kept as calls when reading renderers, as the server has these itself.
+    private static final String[] SERVER_SIDE = {
+        "net.minecraft.core.",
+        "net.minecraft.resources.",
+        "net.minecraft.util.",
+        "net.minecraft.world.",
         "net.minecraft.client.model.",
-        "net.minecraft.client.animation."
+        "com."
     };
 
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) throws IOException, ReflectiveOperationException {
         Path output = Path.of(args[0]);
         List<Path> jars = Arrays.stream(args).skip(1).map(Path::of).toList();
         ConduitContext context = ConduitContext.load(jars.toArray(Path[]::new));
         VirtualMachine vm = VirtualMachineFactory.create(context).await().opaque(OPAQUE);
+        VirtualMachine rendererVm = VirtualMachineFactory.create(context).await().opaque(SERVER_SIDE);
 
         JsonObject layers = new JsonObject();
         JsonObject models = new JsonObject();
         JsonObject states = new JsonObject();
+        JsonObject renderers = new JsonObject();
         for (Path jar : jars) {
             try (JarFile file = new JarFile(jar.toFile())) {
                 Enumeration<JarEntry> entries = file.entries();
@@ -85,108 +84,72 @@ public final class VanillaModelsGenerator {
                         continue;
                     }
 
+                    if (name.startsWith(RENDERERS) && name.indexOf('/', RENDERERS.length()) < 0 && name.endsWith("Renderer.class")) {
+                        try (InputStream in = file.getInputStream(file.getEntry(name))) {
+                            renderer(context, rendererVm, ClassFile.of().parse(in.readAllBytes()), renderers);
+                        }
+                        continue;
+                    }
+
                     if (!name.startsWith(MODELS) || name.startsWith(GEOMETRY) || !name.endsWith(".class") || name.contains("$")) {
                         continue;
                     }
 
                     String owner = name.substring(0, name.length() - ".class".length());
-                    ClassModel model;
-                    try (InputStream in = file.getInputStream(file.getEntry(name))) {
-                        model = ClassFile.of().parse(in.readAllBytes());
-                    }
-
-                    for (MethodModel method : model.methods()) {
-                        if (method.flags().has(AccessFlag.STATIC) && method.methodTypeSymbol().parameterCount() == 0
-                            && method.methodTypeSymbol().returnType().descriptorString().equals(LAYER_DEFINITION)) {
-                            layer(vm, owner, method.methodName().stringValue(), layers);
-                        }
-                    }
+                    VanillaLayers.factories(Class.forName(owner.replace('/', '.')), layers);
                     model(vm, owner, models);
                 }
             }
         }
 
-        JsonObject locations = locations(context, vm);
+        JsonObject locations = VanillaLayers.locations(ModelLayers.class);
 
         JsonObject bundle = new JsonObject();
         bundle.add("layers", layers);
         bundle.add("locations", locations);
         bundle.add("models", models);
         bundle.add("states", states);
+        bundle.add("renderers", renderers);
         Files.createDirectories(output.getParent());
         Files.writeString(output, new Gson().toJson(bundle));
         System.out.println("Wrote " + layers.size() + " vanilla layers, " + locations.size() + " vanilla layer locations, " + models.size()
-            + " vanilla models and " + states.size() + " vanilla render states to " + output.getParent());
+            + " vanilla models, " + states.size() + " vanilla render states and " + renderers.size() + " vanilla renderers to " + output.getParent());
     }
 
-    private static JsonObject locations(ConduitContext context, VirtualMachine vm) {
-        JsonObject locations = new JsonObject();
-        Summary fields = VirtualMachineFactory.create(context).await().summarize(VanillaModels.MODEL_LAYERS, "<clinit>", null);
-        Trace roots = VirtualMachineFactory.create(context).await().opaque(FACTORIES).trace(LAYER_DEFINITIONS, "createRoots", List.of());
-        if (fields == null) {
-            return locations;
-        }
-
-        for (Value.InstanceCall put : roots.calls("put")) {
-            if (!(put.args().getFirst() instanceof Value.Field(String owner, String field)) || !owner.equals(VanillaModels.MODEL_LAYERS)) {
-                continue;
-            }
-
-            try {
-                ModelLayerLocation location = Conduits.as(fields.assigned(null, field), ModelLayerLocation.class, context);
-                Identifier id = location == null ? null : location.model();
-                EntityModelExtractor.Layer unwrapped = EntityModelExtractor.unwrap(put.args().get(1), _ -> {
-                });
-
-                if (id == null || !(unwrapped.definition() instanceof Value.StaticCall factory)) {
-                    continue;
-                }
-
-                Trace trace = build(vm, factory);
-                EntityModelExtractor.Layer built = EntityModelExtractor.unwrap(trace.returned(), _ -> {
-                });
-
-                JavaEntityModel model = EntityModelExtractor.extract(id.namespace(), id.path(), location.layer(),
-                        new EntityModelExtractor.Layer(built.definition(), built.scale() * unwrapped.scale()), trace);
-
-                if (!model.parts().isEmpty()) {
-                    locations.add(field, new Gson().toJsonTree(model));
-                }
-            } catch (RuntimeException e) {
-                System.err.println("Skipping layer location " + field + ": " + e);
+    private static void renderer(ConduitContext context, VirtualMachine vm, ClassModel renderer, JsonObject renderers) {
+        String owner = renderer.thisClass().asInternalName();
+        String superclass = renderer.superclass().orElseThrow().asInternalName();
+        JsonObject json = new JsonObject();
+        json.addProperty(VanillaModels.SUPERCLASS, superclass);
+        for (MethodModel method : renderer.methods()) {
+            String name = method.methodName().stringValue();
+            String descriptor = method.methodTypeSymbol().descriptorString();
+            if (name.equals("<init>")) {
+                summary(vm, owner, name, descriptor, VanillaModels.constructorKey(method.methodTypeSymbol().parameterCount()), json);
+            } else if (name.equals(VanillaModels.EXTRACT_RENDER_STATE) && !method.flags().has(AccessFlag.SYNTHETIC)) {
+                // Most of this is inherited, which would repeat it for every renderer
+                VirtualMachine own = VirtualMachineFactory.create(context).await().opaque(SERVER_SIDE).opaque(superclass.replace('/', '.'));
+                summary(own, owner, name, descriptor, name, json);
             }
         }
 
-        return locations;
-    }
-
-    private static Trace build(VirtualMachine vm, Value.StaticCall factory) {
-        if (factory.className().equals(LAYER_DEFINITION_CLASS) && factory.args().size() == 3
-                && factory.args().getFirst() instanceof Value.StaticCall mesh) {
-
-            Trace trace = vm.trace(mesh.className(), mesh.methodName(), mesh.args());
-            Value definition = new Value.StaticCall(factory.className(), factory.methodName(),
-                    List.of(trace.returned(), factory.args().get(1), factory.args().get(2))
-            );
-
-            return new Trace(definition, trace.calls(), trace.loader());
+        summary(vm, owner, VanillaModels.GET_TEXTURE_LOCATION, null, VanillaModels.GET_TEXTURE_LOCATION, json);
+        // Living entities are all drawn the same way
+        if (!json.has(VanillaModels.GET_TEXTURE_LOCATION)) {
+            summary(vm, owner, VanillaModels.SUBMIT, null, VanillaModels.SUBMIT, json);
         }
 
-        return vm.trace(factory.className(), factory.methodName(), factory.args());
+        renderers.add(owner, json);
     }
 
-    private static void layer(VirtualMachine vm, String owner, String method, JsonObject layers) {
+    private static void summary(VirtualMachine vm, String owner, String method, String descriptor, String key, JsonObject out) {
         try {
-            Trace trace = vm.trace(owner, method, List.of());
-            EntityModelExtractor.Layer unwrapped = EntityModelExtractor.unwrap(trace.returned(), _ -> {
-            });
-            String key = VanillaModels.layerKey(owner, method, List.of());
-            JavaEntityModel model = EntityModelExtractor.extract("minecraft", key, null, unwrapped, trace);
-            if (!model.parts().isEmpty()) {
-                layers.add(key, new Gson().toJsonTree(model));
+            Summary summary = vm.summarize(owner, method, descriptor);
+            if (summary != null) {
+                out.add(key, SummaryCodec.write(Values.map(summary, value -> RendererReader.applyPathFunction(vm, value))));
             }
         } catch (RuntimeException e) {
-            System.err.println("Skipping layer " + owner + "." + method + ": " + e);
+            System.err.println("Skipping " + owner + "." + method + ": " + e);
         }
     }
 

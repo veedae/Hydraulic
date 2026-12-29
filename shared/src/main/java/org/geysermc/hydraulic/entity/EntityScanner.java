@@ -1,8 +1,6 @@
 package org.geysermc.hydraulic.entity;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import org.geysermc.conduit.ConduitContext;
 import org.geysermc.conduit.Conduits;
 import org.geysermc.conduit.Summary;
@@ -20,27 +18,25 @@ import org.geysermc.hydraulic.entity.animation.Values;
 import org.geysermc.hydraulic.entity.conduit.EntityFactory;
 import org.geysermc.hydraulic.entity.conduit.EntityRendererRegistration;
 import org.geysermc.hydraulic.entity.conduit.EntityRenderers;
-import org.geysermc.hydraulic.entity.conduit.EntityType;
 import org.geysermc.hydraulic.entity.conduit.EntityTypeBuilder;
 import org.geysermc.hydraulic.entity.conduit.LivingEntityRenderer;
 import org.geysermc.hydraulic.entity.conduit.ModelLayerLocation;
 import org.geysermc.hydraulic.entity.geckolib.GeckoLibEntity;
 import org.geysermc.hydraulic.entity.geckolib.GeckoLibScanner;
+import org.geysermc.hydraulic.entity.layer.LayerBuilder;
 import org.geysermc.hydraulic.entity.runtime.ClientCall;
-import org.geysermc.hydraulic.entity.runtime.ValueEvaluator;
 import org.geysermc.hydraulic.entity.vanilla.VanillaModels;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 
 /**
  * Scans a mod's jars for its entity types, the renderers registered for them, and the model
@@ -50,27 +46,27 @@ public final class EntityScanner {
     private static final String DEFAULT_LAYER = "main";
     private static final String ANIMATION_STATE = "net/minecraft/world/entity/AnimationState";
     private static final String IS_CLIENT_SIDE = "isClientSide";
-    private static final String REGISTRY = "net/minecraft/core/Registry";
-    private static final String REGISTER = "register";
-    private static final String DEFERRED_REGISTER = "net/neoforged/neoforge/registries/DeferredRegister";
-    private static final String CREATE = "create";
     private static final Set<String> STATE_CALLS = Set.of("start", "startIfStopped", "animateWhen", "stop", "fastForward");
 
     private final ConduitContext context;
     private final Logger logger;
-    private final Collection<Path> textureSources;
+    private final Collection<String> textures;
     private final List<GeckoLibEntity> geckoLibEntities = new ArrayList<>();
     private final Map<Identifier, String> entityClasses = new HashMap<>();
-    private List<String> assets;
 
     public EntityScanner(@NotNull ConduitContext context, @NotNull Logger logger) {
         this(context, logger, List.of());
     }
 
-    public EntityScanner(@NotNull ConduitContext context, @NotNull Logger logger, @NotNull Collection<Path> textureSources) {
+    /**
+     * @param context the mod to scan
+     * @param logger the logger
+     * @param textures every texture there is, as {@code namespace:path}
+     */
+    public EntityScanner(@NotNull ConduitContext context, @NotNull Logger logger, @NotNull Collection<String> textures) {
         this.context = context;
         this.logger = logger;
-        this.textureSources = textureSources;
+        this.textures = textures;
     }
 
     /**
@@ -88,6 +84,7 @@ public final class EntityScanner {
         RenderStateDefaults defaults = RenderStateDefaults.of(this.context, vm);
 
         Map<String, JavaEntityModel> layers = new HashMap<>();
+        LayerBuilder layerBuilder = new LayerBuilder(this.context.classLoader());
         vm.intercept(layerInfo.registryClass());
         vm.capture(layerInfo.captureChannel().get(), registration -> {
             ModelLayerLocation location = registration.location();
@@ -96,75 +93,60 @@ public final class EntityScanner {
                 return;
             }
 
-            Trace trace = registration.definition().get();
-            if (trace == null) {
-                this.logger.debug("Model layer {} has no definition that could be read", location.model().path());
+            JavaEntityModel model;
+            try {
+                model = layerBuilder.build(registration.definition()).build(location.model().namespace(), location.model().path(), location.layer());
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                this.logger.warn("Could not build the model layer {}:{}#{}", location.model().namespace(), location.model().path(), location.layer(), e);
                 return;
-            }
-
-            EntityModelExtractor.Layer unwrapped = EntityModelExtractor.unwrap(trace.returned(), transformer ->
-                this.logger.debug("Ignoring a mesh transformer on {} that is not a plain scale: {}", location.model().path(), transformer));
-            JavaEntityModel model = unwrapped.definition() instanceof Value.StaticCall call
-                ? VanillaModels.get().layer(call, location.model().namespace(), location.model().path(), location.layer())
-                : null;
-            if (model != null) {
-                model = new JavaEntityModel(model.namespace(), model.path(), model.layer(), model.textureWidth(), model.textureHeight(),
-                    model.parts(), model.scale() * unwrapped.scale());
-                this.logger.debug("Using vanilla's geometry for {}: {}", location.model().path(), unwrapped.definition());
-            } else {
-                model = EntityModelExtractor.extract(location.model().namespace(), location.model().path(), location.layer(), unwrapped, trace);
             }
 
             layers.put(layerKey(model.namespace(), model.path(), model.layer()), model);
 
-            this.logger.debug("Extracted {}:{} layer={} texture={}x{} parts={}",
+            this.logger.debug("Built {}:{} layer={} texture={}x{} parts={}",
                 model.namespace(), model.path(), model.layer(),
                 model.textureWidth(), model.textureHeight(), model.parts().size());
         });
 
-        Map<String, Identifier> types = new HashMap<>();
+        Map<Identifier, String> types = new HashMap<>();
         vm.intercept(EntityTypeBuilder.class);
         vm.capture(EntityTypeBuilder.CAPTURE, build -> {
             String entityClass = build.builder() == null ? null : implementation(build.builder().factory());
-            org.geysermc.hydraulic.entity.conduit.Identifier id = build.key() == null ? null : build.key().identifier();
-            if (entityClass != null && id != null && id.namespace() != null && id.path() != null) {
-                types.putIfAbsent(entityClass, Identifier.fromNamespaceAndPath(id.namespace(), id.path()));
+            Identifier id = EntityTypeResolver.identifier(build.key());
+            if (entityClass != null && id != null) {
+                types.putIfAbsent(id, entityClass);
             }
         });
 
-        List<Renderer> renderers = new ArrayList<>();
-        Consumer<EntityRendererRegistration> onRenderer = registration -> {
+        List<EntityRendererRegistration> registrations = new ArrayList<>();
+        vm.intercept(rendererInfo.registryClass());
+        vm.capture(rendererInfo.captureChannel().get(), registrations::add);
+        vm.intercept(EntityRenderers.class);
+        vm.capture(EntityRenderers.CAPTURE, registrations::add);
+
+        vm.execute();
+
+        // Mods that support multiple platforms can register the same renderer for each of them. The last one wins, like on Java
+        Map<Identifier, Renderer> renderers = new LinkedHashMap<>();
+        EntityTypeResolver resolver = new EntityTypeResolver(vm, this.context, types);
+        for (EntityRendererRegistration registration : registrations) {
             try {
-                Renderer renderer = this.renderer(vm, registration);
+                Renderer renderer = this.renderer(vm, registration, resolver);
                 if (renderer != null) {
-                    renderers.add(renderer);
+                    renderers.put(renderer.id(), renderer);
                 }
             } catch (RuntimeException | LinkageError e) {
                 this.logger.warn("Could not read the renderer registered for {}", registration.type(), e);
             }
-        };
-        vm.intercept(rendererInfo.registryClass());
-        vm.capture(rendererInfo.captureChannel().get(), onRenderer);
-        vm.intercept(EntityRenderers.class);
-        vm.capture(EntityRenderers.CAPTURE, onRenderer);
+        }
 
-        vm.execute();
         this.logger.debug("Scan captured {} layer(s), {} entity type(s) and {} renderer(s)", layers.size(), types.size(), renderers.size());
 
         List<CustomEntity> entities = new ArrayList<>();
-        for (Renderer renderer : renderers) {
+        for (Renderer renderer : renderers.values()) {
             // One entity the scan can't follow shouldn't cost the mod its others
             try {
-                Identifier id = types.get(renderer.entityClass());
-                if (id == null) {
-                    id = renderer.id();
-                }
-
-                if (id == null) {
-                    this.logger.debug("Found a renderer for {} but could not find its entity type", renderer.entityClass());
-                    continue;
-                }
-
+                Identifier id = renderer.id();
                 if (renderer.entityClass() != null) {
                     this.entityClasses.put(id, renderer.entityClass());
                 }
@@ -191,14 +173,14 @@ public final class EntityScanner {
                     continue;
                 }
 
-                Summary extract = renderer.rendererClass() == null ? null : vm.summarize(renderer.rendererClass(), "extractRenderState", null);
+                Summary extract = renderer.summary() == null ? null : renderer.summary().extract();
                 int reserved = renderer.textures().size() > 1 ? 1 : 0;
                 CompiledAnimation animation = binding == null ? null : this.animation(vm, id, binding, model, extract, reserved, defaults);
                 entities.add(new CustomEntity(id, model, renderer.textures(), binding, animation, this.texture(id, renderer, extract),
                         animation == null || renderer.entityClass() == null ? List.of() : clientCalls(vm, renderer.entityClass()))
                 );
             } catch (RuntimeException | LinkageError e) {
-                this.logger.warn("Could not convert the entity drawn by {}", renderer.rendererClass(), e);
+                this.logger.warn("Could not convert {}", renderer.id(), e);
             }
         }
 
@@ -226,16 +208,15 @@ public final class EntityScanner {
     }
 
     @Nullable
-    private Renderer renderer(@NotNull VirtualMachine vm, @NotNull EntityRendererRegistration registration) {
-        EntityType type = registration.type() == null ? null : Conduits.as(registered(registration.type()), EntityType.class, this.context);
-        String entityClass = type == null ? null : implementation(type.factory());
+    private Renderer renderer(@NotNull VirtualMachine vm, @NotNull EntityRendererRegistration registration, @NotNull EntityTypeResolver types) {
+        EntityTypeResolver.Type type = types.resolve(registration.type());
         Trace trace = registration.renderer().get();
-        Identifier registered = entityClass == null ? this.registeredId(registration.type()) : null;
-        if (entityClass == null && registered == null || trace == null) {
+        if (type == null || trace == null) {
             this.logger.debug("Renderer registration for {} could not be resolved", registration.type());
             return null;
         }
 
+        String entityClass = type.entityClass();
         List<String> textures = List.of();
         LivingEntityRenderer renderer = trace.as(LivingEntityRenderer.class);
         if (renderer != null) {
@@ -243,29 +224,37 @@ public final class EntityScanner {
             textures = parseValidTextures((entityClass == null ? renderer : Conduits.withTypeArgument(renderer, entityClass)).getTextureLocation());
         }
 
-        List<ModelBinding> bindings = ModelBinding.of(vm, this.context, trace.returned());
-        Value.Constructed constructed = trace.returned() instanceof Value.Constructed value ? value : null;
-        String rendererClass = constructed == null ? null : constructed.className();
-        Summary texture = rendererClass == null ? null : vm.summarize(rendererClass, "getTextureLocation", null);
-        Value textureLocation = texture == null ? null : texture.returned();
-        if (textureLocation instanceof Value.InstanceField(Value.This _, String _, String field)) {
-            Summary constructor = vm.summarize(rendererClass, "<init>", null);
-            Value assigned = constructor == null ? null : constructor.assigned(new Value.This(), field);
-            if (assigned != null) {
-                textureLocation = assigned;
-            }
+        if (!(trace.returned() instanceof Value.Constructed constructed)) {
+            this.logger.debug("Renderer for {} is not constructed directly: {}", type.id(), trace.returned());
+            return new Renderer(type.id(), entityClass, null, null, textures, ModelBinding.of(this.context, List.of(trace.returned())));
         }
 
-        if (textures.isEmpty() && textureLocation != null) {
-            if (this.assets == null) {
-                this.assets = TextureTemplates.assets(this.textureSources);
-            }
-
-            textures = TextureTemplates.expand(textureLocation, this.assets);
+        RendererSummary summary = new RendererReader(vm, this.context).read(constructed);
+        List<Value> sources = new ArrayList<>(summary.modelSources());
+        sources.add(constructed);
+        List<ModelBinding> bindings = ModelBinding.of(this.context, sources);
+        if (textures.isEmpty()) {
+            textures = this.textures(type.id(), summary);
         }
 
-        this.logger.debug("Renderer for {}: textures={} models={}", entityClass, textures, bindings);
-        return new Renderer(entityClass, registered != null ? registered : deferredId(registration.type()), constructed, rendererClass, textures, bindings, textureLocation);
+        this.logger.debug("Renderer for {}: class={} textures={} models={}", type.id(), summary.rendererClass(), textures, bindings);
+        return new Renderer(type.id(), entityClass, constructed, summary, textures, bindings);
+    }
+
+    @NotNull
+    private List<String> textures(@NotNull Identifier id, @NotNull RendererSummary renderer) {
+        List<String> textures = renderer.texture() == null ? List.of() : TextureTemplates.expand(renderer.texture(), this.textures);
+        if (textures.isEmpty() && renderer.texture() != null) {
+            Value fromEntity = new StateProperties(id.getNamespace(), renderer.extract(), 0).fromEntity(renderer.texture());
+            textures = fromEntity == null ? List.of() : TextureTemplates.expand(fromEntity, this.textures);
+        }
+
+        if (textures.isEmpty()) {
+            this.logger.debug("Could not work out the textures of {} from {}", id, renderer.texture());
+            textures = TextureTemplates.named(id, this.textures);
+        }
+
+        return textures;
     }
 
     @Nullable
@@ -282,11 +271,11 @@ public final class EntityScanner {
 
     @Nullable
     private Value texture(@NotNull Identifier id, @NotNull Renderer renderer, @Nullable Summary extract) {
-        if (renderer.textures().size() < 2 || renderer.textureLocation() == null) {
+        if (renderer.textures().size() < 2 || renderer.summary() == null || renderer.summary().texture() == null) {
             return null;
         }
 
-        Value fromEntity = new StateProperties(id.getNamespace(), extract, 0).fromEntity(renderer.textureLocation());
+        Value fromEntity = new StateProperties(id.getNamespace(), extract, 0).fromEntity(renderer.summary().texture());
         if (fromEntity == null) {
             this.logger.debug("Could not work out how {} picks between its textures", id);
         }
@@ -353,49 +342,6 @@ public final class EntityScanner {
             || value instanceof Value.InstanceField(Value _, String _, String fieldName) && fieldName.equals(IS_CLIENT_SIDE);
     }
 
-    // Registry.register returns what it registers, so a type registered in a static field is the type it built
-    @NotNull
-    private static Value registered(@NotNull Value value) {
-        if (value instanceof Value.StaticCall(String owner, String name, List<Value> args)
-                && owner.equals(REGISTRY) && name.equals(REGISTER) && args.size() == 3) {
-
-            return args.get(2);
-        }
-        return value;
-    }
-
-
-    // A type assigned outside a static initializer can't be read, but is registered by the time mods are scanned
-    @Nullable
-    private Identifier registeredId(@Nullable Value type) {
-        if (!(type instanceof Value.Field)) {
-            return null;
-        }
-
-        try {
-            return new ValueEvaluator().evaluate(type, this) instanceof net.minecraft.world.entity.EntityType<?> live
-                    ? BuiltInRegistries.ENTITY_TYPE.getResourceKey(live).map(ResourceKey::identifier).orElse(null)
-                    : null;
-        } catch (RuntimeException | LinkageError e) {
-            return null;
-        }
-    }
-
-    @Nullable
-    private static Identifier deferredId(@Nullable Value value) {
-        if (value instanceof Value.InstanceCall(String _, String _, Value holder, List<Value> _)
-                && holder instanceof Value.InstanceCall(String owner, String name, Value register, List<Value> args)
-                && owner.equals(DEFERRED_REGISTER) && name.equals(REGISTER)
-                && !args.isEmpty() && args.getFirst() instanceof Value.Literal(String path)
-                && register instanceof Value.StaticCall(String createOwner, String create, List<Value> createArgs)
-                && createOwner.equals(DEFERRED_REGISTER) && create.equals(CREATE)
-                && createArgs.size() == 2 && createArgs.get(1) instanceof Value.Literal(String namespace)) {
-            return Identifier.fromNamespaceAndPath(namespace, path);
-        }
-
-        return null;
-    }
-
     @Nullable
     private static String implementation(@Nullable EntityFactory factory) {
         return factory == null ? null : factory.implementation();
@@ -423,9 +369,8 @@ public final class EntityScanner {
         return out;
     }
 
-    private record Renderer(@Nullable String entityClass, @Nullable Identifier id, @Nullable Value.Constructed constructed,
-                            @Nullable String rendererClass, @NotNull List<String> textures,
-                            @NotNull List<ModelBinding> bindings, @Nullable Value textureLocation
+    private record Renderer(@NotNull Identifier id, @Nullable String entityClass, @Nullable Value.Constructed constructed,
+                            @Nullable RendererSummary summary, @NotNull List<String> textures, @NotNull List<ModelBinding> bindings
     ) {
     }
 }

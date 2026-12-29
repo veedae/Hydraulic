@@ -77,7 +77,7 @@ public record EntityModelConverter(Collection<JavaEntityModel> models) implement
     @NotNull
     public static Map<List<String>, String> boneNames(@NotNull JavaEntityModel model) {
         Map<List<String>, String> names = new HashMap<>();
-        createBones(new ArrayList<>(), names, model.parts(), null, List.of(), 0f, 0f, 0f, new HashSet<>());
+        createBones(new ArrayList<>(), names, model.parts(), null, List.of(), Origin.of(model), new HashSet<>());
         return names;
     }
 
@@ -97,8 +97,7 @@ public record EntityModelConverter(Collection<JavaEntityModel> models) implement
         return identifier.toString().replace('/', '.');
     }
 
-    private static Geometry createGeometry(JavaEntityModel unscaled) {
-        JavaEntityModel model = scaleModel(unscaled);
+    private static Geometry createGeometry(JavaEntityModel model) {
         Description description = new Description();
         description.identifier(identifier(model));
         if (model.textureWidth() > 0) {
@@ -111,7 +110,7 @@ public record EntityModelConverter(Collection<JavaEntityModel> models) implement
 
         float[] box = { Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE };
 
-        expandBounds(model.parts(), 0f, 0f, 0f, box);
+        expandBounds(model.parts(), Origin.of(model), box);
 
         if (box[3] >= box[0]) {
             description.visibleBoundsWidth(Math.max(box[3] - box[0], box[5] - box[2]) / 16f);
@@ -120,7 +119,7 @@ public record EntityModelConverter(Collection<JavaEntityModel> models) implement
         }
 
         List<Bones> bones = new ArrayList<>();
-        createBones(bones, new HashMap<>(), model.parts(), null, List.of(), 0f, 0f, 0f, new HashSet<>());
+        createBones(bones, new HashMap<>(), model.parts(), null, List.of(), Origin.of(model), new HashSet<>());
 
         Geometry geometry = new Geometry();
         geometry.description(description);
@@ -128,70 +127,33 @@ public record EntityModelConverter(Collection<JavaEntityModel> models) implement
         return geometry;
     }
 
-    private static void expandBounds(List<JavaEntityModel.Part> parts, float parentX, float parentY, float parentZ, float[] box) {
+    private static void expandBounds(List<JavaEntityModel.Part> parts, Origin parent, float[] box) {
         for (JavaEntityModel.Part part : parts) {
-            JavaEntityModel.Pose pose = part.pose() == null ? JavaEntityModel.Pose.ZERO : part.pose();
-            float x = parentX + pose.x();
-            float y = parentY + pose.y();
-            float z = parentZ + pose.z();
+            Origin origin = parent.child(part);
+            float scale = origin.scale();
 
             for (JavaEntityModel.Cube cube : part.cubes()) {
-                float cx = x + cube.x();
-                float cy = y + cube.y();
-                float cz = z + cube.z();
+                float x = origin.x() + cube.x() * scale;
+                float y = origin.y() + cube.y() * scale;
+                float z = origin.z() + cube.z() * scale;
 
-                box[0] = Math.min(box[0], cx);
-                box[1] = Math.min(box[1], PIVOT_HEIGHT - (cy + cube.height()));
-                box[2] = Math.min(box[2], cz);
-                box[3] = Math.max(box[3], cx + cube.width());
-                box[4] = Math.max(box[4], PIVOT_HEIGHT - cy);
-                box[5] = Math.max(box[5], cz + cube.depth());
+                box[0] = Math.min(box[0], x);
+                box[1] = Math.min(box[1], PIVOT_HEIGHT - (y + cube.height() * scale));
+                box[2] = Math.min(box[2], z);
+                box[3] = Math.max(box[3], x + cube.width() * scale);
+                box[4] = Math.max(box[4], PIVOT_HEIGHT - y);
+                box[5] = Math.max(box[5], z + cube.depth() * scale);
             }
 
-            expandBounds(part.children(), x, y, z, box);
+            expandBounds(part.children(), origin, box);
         }
-    }
-
-    private static JavaEntityModel scaleModel(JavaEntityModel model) {
-        if (model.scale() == 1f) {
-            return model;
-        }
-
-        List<JavaEntityModel.Part> parts = new ArrayList<>(model.parts().size());
-        for (JavaEntityModel.Part part : model.parts()) {
-            JavaEntityModel.Pose pose = part.pose() == null ? JavaEntityModel.Pose.ZERO : part.pose();
-            JavaEntityModel.Pose root = new JavaEntityModel.Pose(pose.x() * model.scale(), PIVOT_HEIGHT - (PIVOT_HEIGHT - pose.y()) * model.scale(),
-                pose.z() * model.scale(), pose.xRot(), pose.yRot(), pose.zRot());
-            parts.add(scalePart(part, root, model.scale()));
-        }
-
-        return new JavaEntityModel(model.namespace(), model.path(), model.layer(), model.textureWidth(), model.textureHeight(), parts, 1f);
-    }
-
-    private static JavaEntityModel.Part scalePart(JavaEntityModel.Part part, JavaEntityModel.Pose pose, float scale) {
-        List<JavaEntityModel.Cube> cubes = new ArrayList<>(part.cubes().size());
-        for (JavaEntityModel.Cube cube : part.cubes()) {
-            cubes.add(new JavaEntityModel.Cube(cube.texOffsU(), cube.texOffsV(), cube.x() * scale, cube.y() * scale, cube.z() * scale,
-                cube.width() * scale, cube.height() * scale, cube.depth() * scale, cube.inflate() * scale, cube.mirror()));
-        }
-
-        List<JavaEntityModel.Part> children = new ArrayList<>(part.children().size());
-        for (JavaEntityModel.Part child : part.children()) {
-            JavaEntityModel.Pose offset = child.pose() == null ? JavaEntityModel.Pose.ZERO : child.pose();
-            children.add(scalePart(child, new JavaEntityModel.Pose(offset.x() * scale, offset.y() * scale, offset.z() * scale,
-                offset.xRot(), offset.yRot(), offset.zRot()), scale));
-        }
-
-        return new JavaEntityModel.Part(part.name(), pose, cubes, children);
     }
 
     private static void createBones(List<Bones> out, Map<List<String>, String> names, List<JavaEntityModel.Part> parts, String parent,
-                                   List<String> parentPath, float parentX, float parentY, float parentZ, Set<String> used) {
+                                   List<String> parentPath, Origin parentOrigin, Set<String> used) {
         for (JavaEntityModel.Part part : parts) {
             JavaEntityModel.Pose pose = part.pose() == null ? JavaEntityModel.Pose.ZERO : part.pose();
-            float x = parentX + pose.x();
-            float y = parentY + pose.y();
-            float z = parentZ + pose.z();
+            Origin origin = parentOrigin.child(part);
 
             String name = uniqueName(part.name(), parent, used);
             List<String> path = new ArrayList<>(parentPath);
@@ -204,7 +166,7 @@ public record EntityModelConverter(Collection<JavaEntityModel> models) implement
                 bone.parent(parent);
             }
 
-            bone.pivot(sanitizeFloats(x, PIVOT_HEIGHT - y, z));
+            bone.pivot(sanitizeFloats(origin.x(), PIVOT_HEIGHT - origin.y(), origin.z()));
 
             if (pose.xRot() != 0f || pose.yRot() != 0f || pose.zRot() != 0f) {
                 bone.rotation(sanitizeFloats((float) Math.toDegrees(pose.xRot()), (float) Math.toDegrees(pose.yRot()), (float) Math.toDegrees(pose.zRot())));
@@ -212,27 +174,28 @@ public record EntityModelConverter(Collection<JavaEntityModel> models) implement
 
             List<Cubes> cubes = new ArrayList<>(part.cubes().size());
             for (JavaEntityModel.Cube cube : part.cubes()) {
-                cubes.add(createCube(cube, x, y, z));
+                cubes.add(createCube(cube, origin));
             }
 
             bone.cubes(cubes);
             out.add(bone);
 
-            createBones(out, names, part.children(), name, path, x, y, z, used);
+            createBones(out, names, part.children(), name, path, origin, used);
         }
     }
 
-    private static Cubes createCube(JavaEntityModel.Cube cube, float partX, float partY, float partZ) {
-        float x = partX + cube.x();
-        float y = partY + cube.y();
-        float z = partZ + cube.z();
+    private static Cubes createCube(JavaEntityModel.Cube cube, Origin origin) {
+        float scale = origin.scale();
+        float x = origin.x() + cube.x() * scale;
+        float y = origin.y() + cube.y() * scale;
+        float z = origin.z() + cube.z() * scale;
 
         Cubes out = new Cubes();
-        out.origin(sanitizeFloats(x, PIVOT_HEIGHT - (y + cube.height()), z));
-        out.size(sanitizeFloats(cube.width(), cube.height(), cube.depth()));
+        out.origin(sanitizeFloats(x, PIVOT_HEIGHT - (y + cube.height() * scale), z));
+        out.size(sanitizeFloats(cube.width() * scale, cube.height() * scale, cube.depth() * scale));
         out.uv(uv(cube));
         if (cube.inflate() != 0f) {
-            out.inflate(cube.inflate());
+            out.inflate(cube.inflate() * scale);
         }
 
         return out;
@@ -338,5 +301,26 @@ public record EntityModelConverter(Collection<JavaEntityModel> models) implement
         }
 
         return values;
+    }
+
+    /**
+     * Where a part sits in the model, with the scale of everything it is attached to. Bones can't be scaled,
+     * so what is attached to them is instead.
+     *
+     * @param x the offset along x
+     * @param y the offset along y, downwards
+     * @param z the offset along z
+     * @param scale how much the part's cubes are scaled
+     */
+    private record Origin(float x, float y, float z, float scale) {
+        private static Origin of(JavaEntityModel model) {
+            // The mesh is scaled about the point the model stands on
+            return new Origin(0f, PIVOT_HEIGHT * (1f - model.scale()), 0f, model.scale());
+        }
+
+        private Origin child(JavaEntityModel.Part part) {
+            JavaEntityModel.Pose pose = part.pose() == null ? JavaEntityModel.Pose.ZERO : part.pose();
+            return new Origin(this.x + pose.x() * this.scale, this.y + pose.y() * this.scale, this.z + pose.z() * this.scale, this.scale * pose.scale());
+        }
     }
 }

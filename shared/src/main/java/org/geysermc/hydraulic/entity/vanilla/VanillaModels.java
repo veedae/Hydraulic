@@ -26,13 +26,19 @@ import java.util.StringJoiner;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Vanilla's entity model layers and model code, read from the client jar when Hydraulic was built,
+ * Vanilla's entity model layers, model code and renderer code, read from the client jar when Hydraulic was built,
  * for mods that reuse them. The client jar isn't on a server, so this is the only way to see them.
  */
 public final class VanillaModels {
     public static final String RESOURCE = "hydraulic/vanilla-models.json";
     public static final String MODEL_LAYERS = "net/minecraft/client/model/geom/ModelLayers";
+    public static final String SUPERCLASS = "superclass";
+    public static final String GET_TEXTURE_LOCATION = "getTextureLocation";
+    public static final String EXTRACT_RENDER_STATE = "extractRenderState";
+    public static final String SUBMIT = "submit";
     private static final String CONSTRUCTOR = "<init>";
+    private static final String MODELS = "net/minecraft/client/model/";
+    private static final String GEOMETRY = MODELS + "geom/";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(VanillaModels.class);
     private static final Gson GSON = new Gson();
@@ -42,6 +48,7 @@ public final class VanillaModels {
     private final JsonObject locations;
     private final JsonObject models;
     private final JsonObject states;
+    private final JsonObject renderers;
     private final Map<String, Summary> summaries = new ConcurrentHashMap<>();
     private final Map<String, RenderStateDefaults.StateClass> renderStates = new ConcurrentHashMap<>();
 
@@ -50,6 +57,7 @@ public final class VanillaModels {
         this.locations = json.has("locations") ? json.getAsJsonObject("locations") : new JsonObject();
         this.models = json.getAsJsonObject("models");
         this.states = json.has("states") ? json.getAsJsonObject("states") : new JsonObject();
+        this.renderers = json.has("renderers") ? json.getAsJsonObject("renderers") : new JsonObject();
     }
 
     /**
@@ -90,7 +98,8 @@ public final class VanillaModels {
     }
 
     /**
-     * Gets the key a layer factory call is stored under.
+     * Gets the key a layer factory call is stored under. Only switches are part of it, such as whether a player's
+     * arms are slim.
      *
      * @param owner the internal name of the class declaring the factory
      * @param method the factory method
@@ -100,39 +109,37 @@ public final class VanillaModels {
     @NotNull
     public static String layerKey(@NotNull String owner, @NotNull String method, @NotNull List<Value> args) {
         StringJoiner joined = new StringJoiner(", ", owner + "." + method + "(", ")");
-        args.forEach(arg -> joined.add(String.valueOf(arg)));
+        for (Value arg : args) {
+            if (arg instanceof Value.Literal(Integer flag)) {
+                joined.add(flag.toString());
+            }
+        }
         return joined.toString();
     }
 
     /**
-     * Finds the geometry a vanilla layer factory builds, falling back to another overload of the same
-     * method when it was called with arguments the bundle didn't see.
+     * Checks whether a class is one of the classes vanilla keeps its entity models in, not counting the ones they
+     * are built with.
      *
-     * @param call the factory call, such as {@code CowModel.createBodyLayer()}
-     * @param namespace the namespace of the layer the geometry is registered as
-     * @param path the path of the layer the geometry is registered as
-     * @param layer the layer name
-     * @return the geometry, or null if it isn't vanilla's
+     * @param className the internal name of the class
+     * @return whether it is
+     */
+    public static boolean isModelClass(@NotNull String className) {
+        return className.startsWith(MODELS) && !className.startsWith(GEOMETRY);
+    }
+
+    /**
+     * Finds the geometry one of vanilla's factories builds.
+     *
+     * @param owner the internal name of the class declaring the factory
+     * @param method the factory method, such as {@code createBodyLayer}
+     * @param args the arguments it is called with
+     * @return the geometry, or null if it isn't bundled
      */
     @Nullable
-    public JavaEntityModel layer(@NotNull Value.StaticCall call, @NotNull String namespace, @NotNull String path, @Nullable String layer) {
-        JsonElement found = this.layers.get(layerKey(call.className(), call.methodName(), call.args()));
-        if (found == null) {
-            String prefix = call.className() + "." + call.methodName() + "(";
-            for (Map.Entry<String, JsonElement> entry : this.layers.entrySet()) {
-                if (entry.getKey().startsWith(prefix)) {
-                    found = entry.getValue();
-                    break;
-                }
-            }
-        }
-
-        if (found == null) {
-            return null;
-        }
-
-        JavaEntityModel model = GSON.fromJson(found, JavaEntityModel.class);
-        return new JavaEntityModel(namespace, path, layer, model.textureWidth(), model.textureHeight(), model.parts(), model.scale());
+    public JavaEntityModel layer(@NotNull String owner, @NotNull String method, @NotNull List<Value> args) {
+        JsonElement found = this.layers.get(layerKey(owner, method, args));
+        return found == null ? null : GSON.fromJson(found, JavaEntityModel.class);
     }
 
     /**
@@ -175,7 +182,7 @@ public final class VanillaModels {
      */
     @Nullable
     public Summary constructor(@NotNull String modelClass) {
-        return this.summary(modelClass, "constructor");
+        return this.summary(this.models, modelClass, "constructor");
     }
 
     /**
@@ -198,15 +205,68 @@ public final class VanillaModels {
      */
     @Nullable
     public Summary setupAnim(@NotNull String modelClass) {
-        return this.summary(modelClass, "setupAnim");
+        return this.summary(this.models, modelClass, "setupAnim");
     }
 
     /**
-     * Inlines a mod model's call to the vanilla model it extends, such as {@code super(root)} or
+     * Gets the key a renderer's constructor is stored under.
+     *
+     * @param parameters how many parameters it has
+     * @return the key
+     */
+    @NotNull
+    public static String constructorKey(int parameters) {
+        return CONSTRUCTOR + "/" + parameters;
+    }
+
+    /**
+     * Gets a vanilla renderer's constructor, as summarized from the client jar.
+     *
+     * @param rendererClass the internal name of the renderer class
+     * @param args the arguments it is called with
+     * @return the summary for those arguments, or null if the class isn't a vanilla renderer
+     */
+    @Nullable
+    public Summary rendererConstructor(@NotNull String rendererClass, @NotNull List<Value> args) {
+        Summary summary = this.rendererMethod(rendererClass, constructorKey(args.size()));
+        return summary == null ? null : Values.withArguments(summary, args);
+    }
+
+    /**
+     * Gets a method of a vanilla renderer, as summarized from the client jar.
+     *
+     * @param rendererClass the internal name of the renderer class
+     * @param method the method, such as {@link #SUBMIT}
+     * @return the summary, or null if the class isn't a vanilla renderer or doesn't have the method
+     */
+    @Nullable
+    public Summary rendererMethod(@NotNull String rendererClass, @NotNull String method) {
+        for (String owner = rendererClass.replace('.', '/'); this.isRenderer(owner); owner = this.renderers.getAsJsonObject(owner).get(SUPERCLASS).getAsString()) {
+            Summary summary = this.summary(this.renderers, owner, method);
+            if (summary != null) {
+                return this.inlineSuperCall(summary, method);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Checks whether a class is a renderer of vanilla's.
+     *
+     * @param rendererClass the internal name of the class
+     * @return whether it is
+     */
+    public boolean isRenderer(@NotNull String rendererClass) {
+        return this.renderers.has(rendererClass.replace('.', '/'));
+    }
+
+    /**
+     * Inlines the call a mod's class makes to the vanilla class it extends, such as {@code super(root)} or
      * {@code super.setupAnim(state)}, which can't be followed without the client jar.
      *
-     * @param summary the summary of the mod model's constructor or {@code setupAnim}
-     * @param method the method summarized, either {@code <init>} or {@code setupAnim}
+     * @param summary the summary of a method of the mod's model or renderer
+     * @param method the name of the method summarized, such as {@code <init>} or {@code setupAnim}
      * @return the summary with the vanilla call's effects applied before its own
      */
     @NotNull
@@ -218,21 +278,20 @@ public final class VanillaModels {
                 continue;
             }
 
-            Summary parent = this.summary(owner, method.equals(CONSTRUCTOR) ? "constructor" : method);
+            Summary parent = this.isRenderer(owner)
+                    ? this.rendererMethod(owner, method.equals(CONSTRUCTOR) ? constructorKey(args.size()) : method)
+                    : this.summary(this.models, owner, method.equals(CONSTRUCTOR) ? "constructor" : method);
             if (parent == null) {
                 continue;
             }
 
+            parent = Values.withArguments(parent, args);
             Map<String, Value> assigned = new HashMap<>();
-            List<Summary.Assignment> assignments = new ArrayList<>();
+            List<Summary.Assignment> assignments = new ArrayList<>(parent.assignments());
             for (Summary.Assignment assignment : parent.assignments()) {
-                Value target = assignment.target() == null ? null : withArguments(assignment.target(), args);
-                Value value = withArguments(assignment.value(), args);
-                assignments.add(new Summary.Assignment(target, assignment.className(), assignment.field(), value));
-
-                String key = fieldKey(target, assignment.field());
+                String key = fieldKey(assignment.target(), assignment.field());
                 if (key != null) {
-                    assigned.put(key, value);
+                    assigned.put(key, assignment.value());
                 }
             }
 
@@ -250,9 +309,7 @@ public final class VanillaModels {
                 if (inherited.call() instanceof Value.InstanceCall(String _, String called, Value.This _, List<Value> _) && called.equals(CONSTRUCTOR)) {
                     continue;
                 }
-                invocations.add(new Summary.Invocation(inherited.condition() == null ? null : withArguments(inherited.condition(), args),
-                        withArguments(inherited.call(), args))
-                );
+                invocations.add(inherited);
             }
 
             summary.invocations().stream().filter(other -> other != invocation).forEach(invocations::add);
@@ -260,11 +317,6 @@ public final class VanillaModels {
         }
 
         return summary;
-    }
-
-    @NotNull
-    private static Value withArguments(@NotNull Value value, @NotNull List<Value> args) {
-        return Values.map(value, inner -> inner instanceof Value.Parameter(int index) && index < args.size() ? args.get(index) : inner);
     }
 
     @NotNull
@@ -289,13 +341,13 @@ public final class VanillaModels {
     }
 
     @Nullable
-    private Summary summary(@NotNull String modelClass, @NotNull String method) {
-        String internal = modelClass.replace('.', '/');
-        JsonObject model = this.models.getAsJsonObject(internal);
-        if (model == null || !model.has(method)) {
+    private Summary summary(@NotNull JsonObject classes, @NotNull String className, @NotNull String method) {
+        String internal = className.replace('.', '/');
+        JsonObject methods = classes.getAsJsonObject(internal);
+        if (methods == null || !methods.has(method)) {
             return null;
         }
 
-        return this.summaries.computeIfAbsent(internal + "#" + method, _ -> SummaryCodec.read(model.getAsJsonObject(method)));
+        return this.summaries.computeIfAbsent(internal + "#" + method, _ -> SummaryCodec.read(methods.getAsJsonObject(method)));
     }
 }

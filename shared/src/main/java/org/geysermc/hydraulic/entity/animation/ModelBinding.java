@@ -2,9 +2,7 @@ package org.geysermc.hydraulic.entity.animation;
 
 import org.geysermc.conduit.ConduitContext;
 import org.geysermc.conduit.Conduits;
-import org.geysermc.conduit.Summary;
 import org.geysermc.conduit.Value;
-import org.geysermc.conduit.VirtualMachine;
 import org.geysermc.hydraulic.entity.JavaEntityModel;
 import org.geysermc.hydraulic.entity.conduit.Identifier;
 import org.geysermc.hydraulic.entity.conduit.ModelLayerLocation;
@@ -31,54 +29,26 @@ public record ModelBinding(@NotNull String modelClass, @NotNull String namespace
      * or a {@code Model::new} reference applied to the baked layer. A renderer that picks between models
      * has each of them, in the order they appear.
      *
-     * @param vm the machine the renderer was captured by
      * @param context the context the renderer was read from
-     * @param renderer the renderer, as constructed by its provider
+     * @param sources the values the model may be constructed in, most likely first
      * @return the bindings, empty if the renderer doesn't build its model that way
      */
     @NotNull
-    public static List<ModelBinding> of(@NotNull VirtualMachine vm, @NotNull ConduitContext context, @Nullable Value renderer) {
-        if (!(renderer instanceof Value.Constructed constructed)) {
-            return List.of();
-        }
-
-        List<ModelBinding> direct = find(renderer, context);
-        if (!direct.isEmpty()) {
-            return direct;
-        }
-
-        Summary summary = vm.summarize(constructed);
-        if (summary == null) {
-            return List.of();
-        }
-
-        for (Summary.Invocation invocation : summary.invocations()) {
-            List<ModelBinding> found = find(invocation.call(), context);
-            if (!found.isEmpty()) {
-                return found;
-            }
-        }
-
-        for (Summary.Assignment assignment : summary.assignments()) {
-            List<ModelBinding> found = find(assignment.value(), context);
-            if (!found.isEmpty()) {
-                return found;
-            }
-        }
-
-        return List.of();
+    public static List<ModelBinding> of(@NotNull ConduitContext context, @NotNull List<Value> sources) {
+        return first(sources, context);
     }
 
     @NotNull
     private static List<ModelBinding> find(@Nullable Value value, @NotNull ConduitContext context) {
         return switch (value) {
             case Value.Constructed(String className, List<Value> args) -> {
-                ModelBinding bound = args.size() == 1 ? bind(className, args.getFirst(), context) : null;
+                // Some models take more than their root, like whether a player has slim arms
+                ModelBinding bound = args.isEmpty() ? null : bind(className, args.getFirst(), context);
                 yield bound != null ? List.of(bound) : first(args, context);
             }
 
             case Value.InstanceCall(String owner, String name, Value receiver, List<Value> args) -> {
-                if (receiver instanceof Value.Lambda lambda && "<init>".equals(lambda.implMethod()) && args.size() == 1) {
+                if (receiver instanceof Value.Lambda lambda && "<init>".equals(lambda.implMethod()) && !args.isEmpty()) {
                     ModelBinding bound = bind(lambda.implOwner(), args.getFirst(), context);
                     if (bound != null) {
                         yield List.of(bound);

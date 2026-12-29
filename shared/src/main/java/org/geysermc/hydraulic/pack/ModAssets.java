@@ -17,11 +17,15 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The assets of every mod and vanilla, as mods often use ones from others.
  */
 public final class ModAssets implements ModelStitcher.Provider {
+    private static final String TEXTURES_DIRECTORY = "textures/";
+
     private final Map<Key, Item> items = new HashMap<>();
     private final Map<Key, Equipment> equipment = new HashMap<>();
     private final Map<Key, Model> models = new HashMap<>();
@@ -81,6 +85,18 @@ public final class ModAssets implements ModelStitcher.Provider {
     }
 
     /**
+     * Gets the locations of all textures.
+     *
+     * @return the locations, as used in code
+     */
+    @NotNull
+    public Set<String> textures() {
+        return this.textures.keySet().stream()
+                .map(key -> key.namespace() + ":" + TEXTURES_DIRECTORY + key.value())
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    /**
      * Gets a texture.
      *
      * @param key the key of the texture, as used in models
@@ -115,7 +131,7 @@ public final class ModAssets implements ModelStitcher.Provider {
 
         int rootEnd = path.indexOf('/');
         String root = path.substring(0, Math.max(rootEnd, 0));
-        return "textures/"
+        return TEXTURES_DIRECTORY
                 + (root.isEmpty() ? "" : TextureConverter.DIRECTORY_LOCATIONS.getOrDefault(root, root) + "/")
                 + (owner == null ? "" : owner.namespace() + "/")
                 + path.substring(rootEnd + 1);

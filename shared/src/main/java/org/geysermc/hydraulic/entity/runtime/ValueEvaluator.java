@@ -44,6 +44,7 @@ public final class ValueEvaluator {
                 yield get(this.field(target == null ? null : target.getClass(), name), target);
             }
             case Value.Field(String owner, String name) -> get(this.field(type(owner, subject), name), null);
+            case Value.InstanceCall(String _, String _, Value.Lambda lambda, List<Value> args) -> this.call(lambda, args, subject);
             case Value.InstanceCall(String _, String name, Value receiver, List<Value> args) -> {
                 Object target = this.evaluate(receiver, subject);
                 Object[] arguments = this.evaluateAll(args, subject);
@@ -69,6 +70,19 @@ public final class ValueEvaluator {
             case Value.Operation(Value.Operator operator, List<Value> operands) -> this.operation(operator, operands, subject);
             default -> throw new UnsupportedOperationException("Can't evaluate " + value);
         };
+    }
+
+    // Lambdas and method references only have one method to call, which is given what they captured first
+    private Object call(@NotNull Value.Lambda lambda, @NotNull List<Value> args, @NotNull Object subject) {
+        List<Value> all = new ArrayList<>(lambda.captures());
+        all.addAll(args);
+
+        if (lambda.implMethod().equals("<init>")) {
+            return this.evaluate(new Value.Constructed(lambda.implOwner(), all), subject);
+        } else if (lambda.implStatic()) {
+            return this.evaluate(new Value.StaticCall(lambda.implOwner(), lambda.implMethod(), all), subject);
+        }
+        return this.evaluate(new Value.InstanceCall(lambda.implOwner(), lambda.implMethod(), all.getFirst(), all.subList(1, all.size())), subject);
     }
 
     private Object operation(@NotNull Value.Operator operator, @NotNull List<Value> operands, @NotNull Object subject) {
