@@ -28,6 +28,10 @@ public final class RendererReader {
     private static final String MODEL = "model";
     private static final String WITH_PATH = "withPath";
     private static final String GET_PATH = "getPath";
+    private static final String SCALE = "scale";
+    private static final String POSE_STACK = "com/mojang/blaze3d/vertex/PoseStack";
+    private static final String ITEM_RENDER_STATE = "net/minecraft/client/renderer/item/ItemStackRenderState";
+    private static final String ITEM_DISPLAY_CONTEXT = "net/minecraft/world/item/ItemDisplayContext";
     private static final String IDENTIFIER = "net/minecraft/resources/Identifier";
     private static final String MODEL_LAYER_LOCATION = "net/minecraft/client/model/geom/ModelLayerLocation";
     // Where submitModel takes what it draws the model with
@@ -63,8 +67,10 @@ public final class RendererReader {
         Summary getTexture = this.method(rendererClass, VanillaModels.GET_TEXTURE_LOCATION);
         Value texture = getTexture != null ? getTexture.returned() : submitted != null ? submitted.args().get(TEXTURE_ARGUMENT) : null;
 
-        return new RendererSummary(rendererClass, constructor, this.method(rendererClass, VanillaModels.EXTRACT_RENDER_STATE), submit,
-                this.resolve(model, rendererClass, constructor, 0), this.resolve(texture, rendererClass, constructor, 0));
+        Summary extract = this.method(rendererClass, VanillaModels.EXTRACT_RENDER_STATE);
+        return new RendererSummary(rendererClass, constructor, extract, submit,
+                this.resolve(model, rendererClass, constructor, 0), this.resolve(texture, rendererClass, constructor, 0),
+                submit == null || submitted != null ? null : this.itemScale(submit, extract, rendererClass, constructor));
     }
 
     // Renderers can draw more than the entity itself, like the patch that keeps water out of a boat, but that comes later
@@ -73,6 +79,28 @@ public final class RendererReader {
         for (Summary.Invocation invocation : submit.invocations()) {
             if (invocation.call() instanceof Value.InstanceCall call && call.methodName().equals(SUBMIT_MODEL) && call.args().size() > TEXTURE_ARGUMENT) {
                 return call;
+            }
+        }
+
+        return null;
+    }
+
+    @Nullable
+    private Float itemScale(@NotNull Summary submit, @Nullable Summary extract, @NotNull String rendererClass, @Nullable Summary constructor) {
+        // Items lying on the ground are half the size of their texture, which is also the size of a snowball
+        boolean ground = extract != null && extract.invocations().stream()
+                .anyMatch(invocation -> Values.contains(invocation.call(), value -> value.equals(new Value.Field(ITEM_DISPLAY_CONTEXT, "GROUND"))));
+        float scale = ground ? 1 : 2;
+        for (Summary.Invocation invocation : submit.invocations()) {
+            if (!(invocation.call() instanceof Value.InstanceCall(String owner, String name, Value _, List<Value> args))) {
+                continue;
+            }
+
+            if (owner.equals(ITEM_RENDER_STATE) && name.equals(VanillaModels.SUBMIT)) {
+                return scale;
+            } else if (owner.equals(POSE_STACK) && name.equals(SCALE)
+                    && this.resolve(args.getFirst(), rendererClass, constructor, 0) instanceof Value.Literal(Float factor)) {
+                scale *= factor;
             }
         }
 

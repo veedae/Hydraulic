@@ -1,7 +1,6 @@
 package org.geysermc.hydraulic.item;
 
 import com.google.auto.service.AutoService;
-import net.kyori.adventure.key.Key;
 import net.minecraft.core.DefaultedRegistry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -21,7 +20,6 @@ import org.geysermc.geyser.api.item.custom.v2.component.geyser.GeyserBlockPlacer
 import org.geysermc.geyser.api.item.custom.v2.component.geyser.GeyserChargeable;
 import org.geysermc.geyser.api.item.custom.v2.component.geyser.GeyserItemDataComponents;
 import org.geysermc.geyser.api.util.Unit;
-import org.geysermc.hydraulic.block.BlockModel;
 import org.geysermc.hydraulic.component.ComponentConverter;
 import org.geysermc.hydraulic.pack.ModAssets;
 import org.geysermc.hydraulic.pack.PackLogListener;
@@ -33,14 +31,13 @@ import org.geysermc.hydraulic.util.HydraulicKey;
 import org.geysermc.hydraulic.util.PackUtil;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.jetbrains.annotations.NotNull;
-import team.unnamed.creative.item.ReferenceItemModel;
 import team.unnamed.creative.model.Model;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 @AutoService(PackModule.class)
@@ -61,32 +58,20 @@ public class ItemPackModule extends PackModule<ItemPackModule> {
         for (Item item : context.registryValues(BuiltInRegistries.ITEM)) {
             Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item);
 
-            List<ItemIcon.Layer> layers = new ArrayList<>();
-            boolean flat = true;
-            for (ReferenceItemModel reference : ItemModels.inInventory(assets, item)) {
-                Model model = assets.model(reference.model());
-                if (model == null) {
-                    context.logger().warn("Missing model {} for item {}", reference.model(), itemLocation);
-                    continue;
-                }
-
-                BlockModel resolved = BlockModel.of(assets, model, logListener);
-                if (resolved.elements().isEmpty()) {
-                    layers.addAll(ItemIcon.layers(assets, resolved, reference.tints()));
-                } else {
-                    flat = false;
-                }
-
-                if (PackUtil.modelParents(assets, model).contains(Model.ITEM_HANDHELD)) {
-                    this.handheldItems.add(item);
-                }
+            List<Model> models = ItemModels.inInventory(assets, item).stream()
+                    .map(reference -> assets.model(reference.model()))
+                    .filter(Objects::nonNull)
+                    .toList();
+            if (models.stream().anyMatch(model -> PackUtil.modelParents(assets, model).contains(Model.ITEM_HANDHELD))) {
+                this.handheldItems.add(item);
             }
 
             // Everything else is shown as a block, see BlockPackModule
-            if (flat && !layers.isEmpty()) {
-                this.icons.put(item, new ItemIcon(layers));
-            } else if (flat && !(item instanceof BlockItem)) {
-                context.logger().warn("Item {} has no textures, skipping its icon", itemLocation);
+            ItemIcon icon = ItemIcon.of(assets, item, logListener);
+            if (icon != null) {
+                this.icons.put(item, icon);
+            } else if (models.isEmpty() && !(item instanceof BlockItem)) {
+                context.logger().warn("Item {} has no models, skipping its icon", itemLocation);
             }
         }
     }
@@ -105,20 +90,12 @@ public class ItemPackModule extends PackModule<ItemPackModule> {
             }
 
             Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item);
-            Key texture = icon.texture(assets);
-            if (texture != null && context.mod().equals(assets.textureOwner(texture))) {
-                bedrockPack.addItemTexture(itemLocation.toString(), assets.bedrockPath(texture));
-                continue;
-            }
-
-            byte[] image = icon.bake(assets);
-            if (image == null) {
+            String path = icon.addTo(bedrockPack, assets, context.mod(), itemLocation);
+            if (path == null) {
                 context.logger().warn("Could not find any texture for the icon of {}", itemLocation);
                 continue;
             }
 
-            String path = "textures/items/" + context.mod().namespace() + "/baked/" + itemLocation.getPath();
-            bedrockPack.addExtraFile(image, path + ".png");
             bedrockPack.addItemTexture(itemLocation.toString(), path);
         }
     }
