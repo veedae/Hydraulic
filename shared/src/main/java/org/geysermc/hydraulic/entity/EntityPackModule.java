@@ -47,9 +47,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @AutoService(PackModule.class)
@@ -59,9 +61,11 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
     private static final String SETUP_ANIMATION = "setup";
     private static final String TEXTURES_DIRECTORY = "textures/";
     private static final String PNG = ".png";
+    private static final List<String> NESTED_JARS = List.of("META-INF/jars", "META-INF/jarjar");
     private static final List<String> SILENCED_SOUNDS = List.of("hurt", "death", "fall.big", "fall.small");
 
     private final Map<String, List<CustomEntity>> entities = new HashMap<>();
+    private final Set<Collection<Path>> scanned = new HashSet<>();
     private final GeckoLibEntities geckoLib = new GeckoLibEntities();
     private final SpriteEntities sprites = new SpriteEntities();
     private final PropertySync sync = new PropertySync();
@@ -268,13 +272,18 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
             return null;
         }
 
+        if (!this.scanned.add(origin)) {
+            context.logger().debug("The jar of mod {} was already scanned for another mod in it", context.mod().id());
+            return null;
+        }
+
         context.logger().debug("Scanning {} for entities", origin);
         ConduitContext conduit = ConduitContext.load(origin.toArray(Path[]::new));
 
         // A JiJ'd mod reports the jar it is nested inside, so its own classes are in a nested jar.
         for (Path jar : origin) {
             if (Files.isRegularFile(jar)) {
-                conduit.addNestedJars(jar, "META-INF/jars");
+                NESTED_JARS.forEach(directory -> conduit.addNestedJars(jar, directory));
             }
         }
 
