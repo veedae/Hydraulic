@@ -130,6 +130,12 @@ public final class BlockModelConverter {
         Identifier id = BuiltInRegistries.BLOCK.getKey(block);
 
         BlockTints tints = tints(block);
+        if (block instanceof LiquidBlock) {
+            return new BlockVisuals(StateValues.of(block, state ->
+                    fluid(state, definition == null ? List.of() : parts(id, definition.variants(state), tints))
+            ), Set.of());
+        }
+
         Map<List<MultiVariant>, List<Part>> variantParts = new HashMap<>();
         DrawnModels drawn = new DrawnModels(HydraulicKey.of(id), this.defaultDisplay);
         StateValues<List<Part>> stateParts = StateValues.of(block, state -> {
@@ -147,10 +153,6 @@ public final class BlockModelConverter {
         });
         if (stateParts.values().stream().anyMatch(parts -> parts.size() > 1)) {
             return combineParts(id, block, stateParts);
-        }
-
-        if (block instanceof LiquidBlock) {
-            return new BlockVisuals(StateValues.of(block, state -> fluid(state, stateParts.get(state))), Set.of());
         }
 
         Map<List<Part>, BlockVisual> visuals = new HashMap<>();
@@ -416,8 +418,10 @@ public final class BlockModelConverter {
         }
 
         Key still = particle.key();
-        String path = still.value();
-        Key flow = path.endsWith("_still") ? Key.key(still.namespace(), path.substring(0, path.length() - "_still".length()) + "_flow") : still;
+        Key flow = Key.key(still.namespace(), still.value().replaceFirst("_still$", "_flow"));
+        if (this.context.allAssets().texture(flow) == null && this.context.allAssets().texture(still) != null) {
+            flow = still;
+        }
         BlockTexture stillTexture = new BlockTexture(this.atlas.add(still), null, true, true, false);
         BlockTexture flowTexture = new BlockTexture(this.atlas.add(flow), null, true, true, false);
 
