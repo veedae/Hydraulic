@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SkullBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -76,6 +77,7 @@ public final class BlockRenderers {
             RendererScanner scanner = new RendererScanner(conduit, RENDERER_PROVIDER);
             // Renderers need their models when they are made
             scanner.layers().forEach(layer -> this.addLayer(layer, logger));
+            scanner.skullModels().forEach(model -> this.addSkull(model, logger));
             scanner.renderers().forEach(renderer -> this.addRenderer(renderer, logger));
             scanner.fluidModels().forEach(model -> this.addFluid(model, logger));
         } catch (IOException e) {
@@ -108,6 +110,21 @@ public final class BlockRenderers {
             types.forEach(type -> this.drawer.addRenderer(type, provider));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             logger.warn("Could not use the renderer {}", renderer.provider(), e);
+        }
+    }
+
+    private void addSkull(@NotNull RendererScanner.SkullModel registration, @NotNull Logger logger) {
+        try {
+            SkullBlock.Type type = (SkullBlock.Type) this.evaluator.evaluate(registration.type(), this);
+            Object first = this.evaluator.evaluate(registration.first(), this);
+            Object second = this.evaluator.evaluate(registration.second(), this);
+            if (first instanceof Identifier texture) {
+                this.drawer.addSkull(type, texture, second);
+            } else {
+                this.drawer.addSkull(type, (Identifier) second, first);
+            }
+        } catch (RuntimeException | LinkageError e) {
+            logger.warn("Could not use the model of the skull {}", registration.type(), e);
         }
     }
 
