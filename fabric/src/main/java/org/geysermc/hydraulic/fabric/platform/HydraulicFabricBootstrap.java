@@ -10,11 +10,7 @@ import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.fabricmc.loader.api.metadata.ModOrigin;
 import net.minecraft.server.MinecraftServer;
-import org.geysermc.hydraulic.entity.EntityRendererRegistryInfo;
-import org.geysermc.hydraulic.entity.ModelLayerRegistryInfo;
 import org.geysermc.hydraulic.fabric.FabricUtil;
-import org.geysermc.hydraulic.fabric.entity.EntityRendererRegistry;
-import org.geysermc.hydraulic.fabric.entity.ModelLayerRegistry;
 import org.geysermc.hydraulic.fabric.particle.ParticleProviderRegistry;
 import org.geysermc.hydraulic.particle.ParticleProviderRegistryInfo;
 import org.geysermc.hydraulic.platform.HydraulicBootstrap;
@@ -135,16 +131,6 @@ public class HydraulicFabricBootstrap implements HydraulicBootstrap {
     @Override
     public void registerServerTick(Consumer<MinecraftServer> listenerAction) {
         ServerTickEvents.END_SERVER_TICK.register(listenerAction::accept);
-    }
-
-    @Override
-    public ModelLayerRegistryInfo modelLayerInfo() {
-        return new ModelLayerRegistryInfo(ModelLayerRegistry.class, () -> ModelLayerRegistry.CAPTURE);
-    }
-
-    @Override
-    public EntityRendererRegistryInfo entityRendererInfo() {
-        return new EntityRendererRegistryInfo(EntityRendererRegistry.class, () -> EntityRendererRegistry.CAPTURE);
     }
 
     @Override

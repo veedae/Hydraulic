@@ -10,10 +10,6 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforgespi.language.IModInfo;
 import net.neoforged.neoforgespi.locating.IModFile;
-import org.geysermc.hydraulic.entity.EntityRendererRegistryInfo;
-import org.geysermc.hydraulic.entity.ModelLayerRegistryInfo;
-import org.geysermc.hydraulic.neoforge.entity.RegisterLayerDefinitions;
-import org.geysermc.hydraulic.neoforge.entity.RegisterRenderers;
 import org.geysermc.hydraulic.neoforge.particle.RegisterParticleProviders;
 import org.geysermc.hydraulic.particle.ParticleProviderRegistryInfo;
 import org.geysermc.hydraulic.platform.HydraulicBootstrap;
@@ -144,16 +140,6 @@ public class HydraulicNeoForgeBootstrap implements HydraulicBootstrap {
     @Override
     public void registerServerTick(Consumer<MinecraftServer> listenerAction) {
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> listenerAction.accept(event.getServer()));
-    }
-
-    @Override
-    public ModelLayerRegistryInfo modelLayerInfo() {
-        return new ModelLayerRegistryInfo(RegisterLayerDefinitions.class, () -> RegisterLayerDefinitions.CAPTURE);
-    }
-
-    @Override
-    public EntityRendererRegistryInfo entityRendererInfo() {
-        return new EntityRendererRegistryInfo(RegisterRenderers.class, () -> RegisterRenderers.CAPTURE);
     }
 
     @Override
