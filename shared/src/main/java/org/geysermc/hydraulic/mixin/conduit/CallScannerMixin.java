@@ -11,8 +11,11 @@ import org.geysermc.conduit.asm.Opaque;
 import org.geysermc.conduit.asm.Summarizer;
 import org.geysermc.conduit.shaded.org.objectweb.asm.Opcodes;
 import org.geysermc.conduit.shaded.org.objectweb.asm.tree.AbstractInsnNode;
+import org.geysermc.conduit.shaded.org.objectweb.asm.tree.ClassNode;
 import org.geysermc.conduit.shaded.org.objectweb.asm.tree.FieldInsnNode;
 import org.geysermc.conduit.shaded.org.objectweb.asm.tree.MethodInsnNode;
+import org.geysermc.conduit.shaded.org.objectweb.asm.tree.MethodNode;
+import org.geysermc.hydraulic.entity.conduit.HeldLambdas;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -39,6 +42,23 @@ public abstract class CallScannerMixin {
     @Shadow
     private Value evaluate(String owner, String name, String desc, Value receiver, List<Value> args) {
         throw new AssertionError();
+    }
+
+    @Shadow
+    private ClassNode resolveClass(String name) {
+        throw new AssertionError();
+    }
+
+    /**
+     * Leaves out methods that call something other than a lambda, as only what a lambda does is looked at.
+     * Following everything they do can take forever for parsers, which mods such as WorldEdit come with.
+     */
+    @WrapOperation(
+            method = "isForwarder",
+            at = @At(value = "INVOKE", target = "Lorg/geysermc/conduit/asm/CallScanner;readsFieldAndCallsInterface(Lorg/geysermc/conduit/shaded/org/objectweb/asm/tree/MethodNode;)Z")
+    )
+    private boolean callsHeldLambda(MethodNode method, Operation<Boolean> original) {
+        return original.call(method) && HeldLambdas.areCalledBy(method, this::resolveClass);
     }
 
     /**
