@@ -8,6 +8,7 @@
     "minecraft.ServerCommonPacketListenerImplMixin",
     "minecraft.ServerWatchdogMixin",
     "conduit.CallScannerMixin",
+    "conduit.SummarizerMixin",
     "converter.ModelConverterMixin",
     "converter.TextureConverterMixin",
     "converter.VanillaPackProviderMixin",
