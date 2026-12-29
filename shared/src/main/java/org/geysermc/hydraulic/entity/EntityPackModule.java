@@ -11,7 +11,6 @@ import org.geysermc.geyser.api.entity.property.type.GeyserIntEntityProperty;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineEntitiesEvent;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineEntityPropertiesEvent;
 import org.geysermc.hydraulic.entity.animation.AnimationCompiler.CompiledAnimation;
-import org.geysermc.hydraulic.entity.animation.AnimationCompiler.KeyframeAnimation;
 import org.geysermc.hydraulic.entity.animation.StateProperty;
 import org.geysermc.hydraulic.entity.geckolib.GeckoLibEntities;
 import org.geysermc.hydraulic.entity.runtime.PropertySync;
@@ -27,7 +26,6 @@ import org.geysermc.pack.bedrock.resource.Sounds;
 import org.geysermc.pack.bedrock.resource.entity.ClientEntity;
 import org.geysermc.pack.bedrock.resource.entity.Entity;
 import org.geysermc.pack.bedrock.resource.entity.cliententity.Description;
-import org.geysermc.pack.bedrock.resource.entity.cliententity.description.Scripts;
 import org.geysermc.pack.bedrock.resource.render_controllers.RenderControllers;
 import org.geysermc.pack.bedrock.resource.render_controllers.rendercontrollers.Arrays;
 import org.geysermc.pack.bedrock.resource.sounds.EntitySounds;
@@ -58,7 +56,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class EntityPackModule extends PackModule<EntityPackModule> {
     private static final String DEFAULT_TEXTURE = "default";
     private static final String VARIANT_ARRAY = "Array.variants";
-    private static final String SETUP_ANIMATION = "setup";
+    private static final String BABY = "baby";
     private static final String TEXTURES_DIRECTORY = "textures/";
     private static final String PNG = ".png";
     private static final List<String> SILENCED_SOUNDS = List.of("hurt", "death", "fall.big", "fall.small");
@@ -137,15 +135,23 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
     @NotNull
     @Override
     public List<ConverterPipeline<?, ?>> converters(@NotNull ModInfo mod) {
-        List<JavaEntityModel> models = this.entities.getOrDefault(mod.id(), List.of()).stream().map(CustomEntity::model).distinct().toList();
+        List<JavaEntityModel> models = this.entities.getOrDefault(mod.id(), List.of()).stream().flatMap(entity -> entity.models().stream()).distinct().toList();
         return models.isEmpty() ? List.of() : List.of(AssetConverters.create(new EntityModelConverter(models)));
     }
 
     private void convertModel(PackPostProcessContext<EntityPackModule> context, CustomEntity custom) {
         Identifier identifier = custom.id();
-        String geometry = EntityModelConverter.identifier(custom.model());
         List<String> variants = custom.textures();
-        CompiledAnimation animation = custom.animation();
+
+        Map<String, String> geometry = new LinkedHashMap<>();
+        geometry.put(DEFAULT_TEXTURE, EntityModelConverter.identifier(custom.model()));
+
+        EntityAnimations animations = new EntityAnimations(custom.baby() != null);
+        this.addAnimation(context, animations, custom.animation(), identifier.getPath(), false);
+        if (custom.baby() != null) {
+            geometry.put(BABY, EntityModelConverter.identifier(custom.baby().model()));
+            this.addAnimation(context, animations, custom.baby().animation(), identifier.getPath() + "." + BABY, true);
+        }
 
         Map<String, String> textures = new LinkedHashMap<>();
         for (int i = 0; i < variants.size(); i++) {
@@ -157,7 +163,7 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
         }
 
         String controller = "controller.render." + identifier.getNamespace() + "." + identifier.getPath();
-        this.addRenderController(context, controller, identifier, textures.keySet(), animation == null ? Map.of() : animation.partVisibility());
+        this.addRenderController(context, controller, identifier, textures.keySet(), custom.baby() != null, animations.partVisibility());
 
         Entity entity = new Entity();
         entity.formatVersion("1.10.0");
@@ -168,38 +174,10 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
         description.identifier(identifier.toString());
         description.materials(Map.of(DEFAULT_TEXTURE, "entity_alphatest"));
         description.textures(textures);
-        description.geometry(Map.of(DEFAULT_TEXTURE, geometry));
+        description.geometry(geometry);
         description.renderControllers(new String [] { controller });
 
-        if (animation != null && (!animation.channels().isEmpty() || !animation.keyframes().isEmpty())) {
-            context.bedrockResourcePack().addAnimation(animation.toAnimation(), "animations/" + identifier.getPath() + ".animation.json");
-
-            Map<String, String> animations = new LinkedHashMap<>();
-            List<Map<String, String>> animate = new ArrayList<>();
-            if (!animation.channels().isEmpty()) {
-                animations.put(SETUP_ANIMATION, animation.name());
-                animate.add(Map.of(SETUP_ANIMATION, "1"));
-            }
-
-            for (KeyframeAnimation keyframe : animation.keyframes()) {
-                animations.put(keyframe.key(), keyframe.name());
-                animate.add(Map.of(keyframe.key(), keyframe.weight()));
-            }
-
-            description.animations(animations);
-
-            Scripts scripts = new Scripts();
-            scripts.animate(animate);
-            if (!animation.preAnimation().isEmpty()) {
-                scripts.preAnimation(animation.preAnimation().toArray(String[]::new));
-            }
-
-            if (!animation.initialize().isEmpty()) {
-                scripts.initialize(animation.initialize().toArray(String[]::new));
-            }
-
-            description.scripts(scripts);
-        }
+        animations.apply(description);
 
         clientEntity.description(description);
 
@@ -208,10 +186,23 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
         context.bedrockResourcePack().addClientEntity(entity, "entity/" + identifier.getPath() + ".entity.json");
     }
 
+    private void addAnimation(PackPostProcessContext<EntityPackModule> context, EntityAnimations animations, @Nullable CompiledAnimation animation,
+                              String path, boolean baby) {
+        if (animation == null) {
+            return;
+        }
+
+        animations.add(animation, baby);
+        if (!animation.channels().isEmpty() || !animation.keyframes().isEmpty()) {
+            context.bedrockResourcePack().addAnimation(animation.toAnimation(), "animations/" + path + ".animation.json");
+        }
+    }
+
     private void addRenderController(PackPostProcessContext<EntityPackModule> context, String controller, Identifier identifier,
-                                     Collection<String> keys, Map<String, String> visibility) {
+                                     Collection<String> keys, boolean hasBaby, Map<String, String> visibility) {
         var selector = new org.geysermc.pack.bedrock.resource.render_controllers.rendercontrollers.RenderControllers();
-        selector.geometry("Geometry." + DEFAULT_TEXTURE);
+        String adult = "Geometry." + DEFAULT_TEXTURE;
+        selector.geometry(hasBaby ? "query.is_baby ? Geometry." + BABY + " : " + adult : adult);
 
         if (!visibility.isEmpty()) {
             List<Map<String, String>> parts = new ArrayList<>();
@@ -305,12 +296,10 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
                 this.sync.addClientCalls(entity.id(), entity.clientCalls());
             }
 
-            if (entity.animation() != null) {
-                for (StateProperty property : entity.animation().properties()) {
-                    GeyserFloatEntityProperty registered = context.event().registerFloatProperty(id,
-                        org.geysermc.geyser.api.util.Identifier.of(property.id()), PropertySync.MIN, PropertySync.MAX, 0f);
-                    this.sync.addProperty(entity.id(), registered, property.value());
-                }
+            for (StateProperty property : entity.properties()) {
+                GeyserFloatEntityProperty registered = context.event().registerFloatProperty(id,
+                    org.geysermc.geyser.api.util.Identifier.of(property.id()), PropertySync.MIN, PropertySync.MAX, 0f);
+                this.sync.addProperty(entity.id(), registered, property.value());
             }
         }
 

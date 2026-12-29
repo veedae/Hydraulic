@@ -21,7 +21,7 @@ class VanillaWalkTest {
             part("front_left_leg", part("lower_leg")), part("front_right_leg"), part("back_left_leg"), part("back_right_leg")), 1);
 
         BoneMap bones = BoneMap.of(new Summary(null, List.of(), List.of()), model);
-        AnimationCompiler.CompiledAnimation animation = AnimationCompiler.compile("animation.horse", VanillaWalk.setupAnim(model), bones, 1, Map.of(),
+        AnimationCompiler.CompiledAnimation animation = AnimationCompiler.compile("animation.horse", "hyd", VanillaWalk.setupAnim(model), bones, 1, Map.of(),
             field -> RenderStateQueries.query(field, true), LoggerFactory.getLogger("test"));
         assertNotNull(animation);
 

@@ -51,7 +51,7 @@ class AnimationCompilerTest {
             assertNotNull(constructor);
             assertNotNull(setupAnim);
             BoneMap bones = BoneMap.of(constructor, entity.model());
-            AnimationCompiler.CompiledAnimation animation = AnimationCompiler.compile("animation." + entity.id().getPath(), setupAnim, bones,
+            AnimationCompiler.CompiledAnimation animation = AnimationCompiler.compile("animation." + entity.id().getPath(), "hyd", setupAnim, bones,
                 entity.model().scale(), Map.of(), field -> RenderStateQueries.query(field, true), LoggerFactory.getLogger("test"));
             compiled.put(entity.id().getPath(), new Compiled(animation, bones));
         }

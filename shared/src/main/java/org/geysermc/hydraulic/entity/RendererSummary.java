@@ -29,14 +29,16 @@ record RendererSummary(@NotNull String rendererClass, @Nullable Summary construc
     // What every renderer draws, whatever the entity looks like
     private static final Set<String> SHARED = Set.of("submitLeash", "submitNameTag");
     private static final Value COLLECTOR = new Value.Parameter(2);
+    private static final String IS_BABY = "isBaby";
 
     /**
      * Gets everything the renderer's model may be created in, most likely first.
      *
+     * @param baby whether to get the model of babies rather than of adults
      * @return the values
      */
     @NotNull
-    List<Value> modelSources() {
+    List<Value> modelSources(boolean baby) {
         List<Value> sources = new ArrayList<>();
         if (this.model != null) {
             sources.add(this.model);
@@ -47,7 +49,38 @@ record RendererSummary(@NotNull String rendererClass, @Nullable Summary construc
             this.constructor.assignments().forEach(assignment -> sources.add(assignment.value()));
         }
 
+        sources.replaceAll(source -> Values.map(source, value -> chooseByAge(value, baby)));
         return sources;
+    }
+
+    @NotNull
+    private static Value chooseByAge(@NotNull Value value, boolean baby) {
+        Boolean choice = value instanceof Value.Conditional conditional ? answer(conditional.condition(), baby) : null;
+        return choice == null ? value : choice ? ((Value.Conditional) value).then() : ((Value.Conditional) value).otherwise();
+    }
+
+    // Answers a condition that depends on the entity's age, or gives null if it takes more to know
+    @Nullable
+    private static Boolean answer(@NotNull Value condition, boolean baby) {
+        return switch (condition) {
+            case Value.InstanceField(Value _, String _, String field) when field.equals(IS_BABY) -> baby;
+            case Value.Operation(Value.Operator operator, List<Value> operands) when operator == Value.Operator.LOGICAL_NOT -> {
+                Boolean negated = answer(operands.getFirst(), baby);
+                yield negated == null ? null : !negated;
+            }
+
+            // Java compares what it reads from a field with zero
+            case Value.Operation(Value.Operator operator, List<Value> operands)
+                    when (operator == Value.Operator.EQUAL || operator == Value.Operator.NOT_EQUAL) && operands.getLast().equals(Value.literal(0)) -> {
+                Boolean compared = answer(operands.getFirst(), baby);
+                yield compared == null ? null : compared == (operator == Value.Operator.NOT_EQUAL);
+            }
+
+            // Such as renderers that check whether they have a model for babies at all
+            case Value.Operation(Value.Operator operator, List<Value> operands) when operator == Value.Operator.LOGICAL_AND ->
+                    operands.stream().map(operand -> answer(operand, baby)).anyMatch(Boolean.FALSE::equals) ? false : null;
+            default -> null;
+        };
     }
 
     /**

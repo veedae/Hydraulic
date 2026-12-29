@@ -27,12 +27,12 @@ public final class AnimationCompiler {
     private static final String SET_POS = "setPos";
     private static final String SETUP_SUFFIX = ".setup";
     private static final String ANIMATION_STATE = "net/minecraft/world/entity/AnimationState";
-    private static final String VARIABLE_PREFIX = "hyd";
 
     /**
      * Compiles an animation.
      *
      * @param name the animation's identifier
+     * @param variables what the names of the variables it uses start with, unique among the animations of an entity
      * @param setupAnim the summary of the model's {@code setupAnim}
      * @param bones the model's bones
      * @param scale how much the model's mesh is scaled when baked
@@ -42,7 +42,7 @@ public final class AnimationCompiler {
      * @return the animation, or null if nothing it does could be compiled
      */
     @Nullable
-    public static CompiledAnimation compile(@NotNull String name, @NotNull Summary setupAnim, @NotNull BoneMap bones, float scale,
+    public static CompiledAnimation compile(@NotNull String name, @NotNull String variables, @NotNull Summary setupAnim, @NotNull BoneMap bones, float scale,
                                             @NotNull Map<String, Map<Channel.Kind, Value[]>> pose, @NotNull StateResolver state, @NotNull Logger logger) {
         Map<String, Map<Channel.Kind, Value[]>> channels = new LinkedHashMap<>(pose);
         Map<String, Value> visibility = new LinkedHashMap<>();
@@ -93,7 +93,7 @@ public final class AnimationCompiler {
             }
         }
 
-        MolangCompiler compiler = new MolangCompiler(new Inputs(bones, state), VARIABLE_PREFIX);
+        MolangCompiler compiler = new MolangCompiler(new Inputs(bones, state), variables);
         channels.values().forEach(kinds -> kinds.values().forEach(axes -> {
             for (Value axis : axes) {
                 if (axis != null) {
@@ -141,7 +141,7 @@ public final class AnimationCompiler {
         List<String> preAnimation = new ArrayList<>();
         List<String> initialize = new ArrayList<>();
         for (KeyframeUse use : uses) {
-            KeyframeAnimation keyframe = keyframe(use, keyframes.size(), prefix, compiler, state, bones, scale, preAnimation, initialize, logger);
+            KeyframeAnimation keyframe = keyframe(use, keyframes.size(), prefix, variables, compiler, state, bones, scale, preAnimation, initialize, logger);
             if (keyframe != null) {
                 keyframes.add(keyframe);
             }
@@ -151,23 +151,23 @@ public final class AnimationCompiler {
             return null;
         }
 
-        List<String> variables = new ArrayList<>(compiler.variables());
-        variables.addAll(preAnimation);
+        List<String> statements = new ArrayList<>(compiler.variables());
+        statements.addAll(preAnimation);
 
         StringBuilder output = new StringBuilder();
         compiled.forEach(channel -> output.append(String.join(" ", channel.molang())).append(' '));
-        variables.forEach(variable -> output.append(variable).append(' '));
+        statements.forEach(statement -> output.append(statement).append(' '));
         parts.values().forEach(condition -> output.append(condition).append(' '));
         keyframes.forEach(keyframe -> output.append(keyframe.weight()).append(' ').append(keyframe.time()).append(' '));
         List<StateProperty> used = state.properties().stream()
             .filter(property -> output.indexOf("'" + property.id() + "'") >= 0)
             .toList();
 
-        return new CompiledAnimation(name, compiled, variables, initialize, parts, keyframes, used);
+        return new CompiledAnimation(name, compiled, statements, initialize, parts, keyframes, used);
     }
 
     @Nullable
-    private static KeyframeAnimation keyframe(@NotNull KeyframeUse use, int index, @NotNull String prefix, @NotNull MolangCompiler compiler,
+    private static KeyframeAnimation keyframe(@NotNull KeyframeUse use, int index, @NotNull String prefix, @NotNull String variables, @NotNull MolangCompiler compiler,
                                               @NotNull StateResolver state, @NotNull BoneMap bones, float scale,
                                               @NotNull List<String> preAnimation, @NotNull List<String> initialize, @NotNull Logger logger) {
         String time = compiler.compile(use.time());
@@ -191,8 +191,8 @@ public final class AnimationCompiler {
                 return null;
             }
 
-            String start = "v." + VARIABLE_PREFIX + "_k" + index + "_start";
-            String last = "v." + VARIABLE_PREFIX + "_k" + index + "_last";
+            String start = "v." + variables + "_k" + index + "_start";
+            String last = "v." + variables + "_k" + index + "_last";
             initialize.add(last + " = -2;");
             preAnimation.add(start + " = (" + started + " != " + last + ") ? query.life_time : " + start + ";");
             preAnimation.add(last + " = " + started + ";");
