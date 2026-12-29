@@ -59,6 +59,21 @@ final class TextureTemplates {
     }
 
     /**
+     * Checks whether every texture a texture location can resolve to is known, rather than only some of them.
+     *
+     * @param texture the texture location, as summarized
+     * @return whether they all are
+     */
+    static boolean coversAll(@NotNull Value texture) {
+        return switch (texture) {
+            case Value.Conditional(Value _, Value then, Value otherwise) -> coversAll(then) && coversAll(otherwise);
+            case Value.Multiple(List<Value> values) -> values.stream().allMatch(TextureTemplates::coversAll);
+            case Value.Literal _ -> true;
+            default -> !identifiers(texture).isEmpty();
+        };
+    }
+
+    /**
      * Lists the textures an entity is likely drawn with, going by their names, for when its renderer doesn't tell.
      *
      * @param entity the entity type

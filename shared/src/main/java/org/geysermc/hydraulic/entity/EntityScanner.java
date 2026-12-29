@@ -39,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -305,6 +306,15 @@ public final class EntityScanner {
         if (textures.isEmpty() && renderer.texture() != null) {
             Value fromEntity = new StateProperties(id.getNamespace(), renderer.extract(), 0).fromEntity(renderer.texture());
             textures = fromEntity == null ? List.of() : TextureTemplates.expand(fromEntity, this.textures);
+            if (!textures.isEmpty() && !TextureTemplates.coversAll(fromEntity)) {
+                // The entity tells which one it is while the server runs, which has to be one of these. The first is used until then
+                List<String> named = TextureTemplates.named(id, this.textures);
+                Set<String> candidates = new LinkedHashSet<>(textures);
+                candidates.retainAll(named);
+                candidates.addAll(named);
+                candidates.addAll(textures);
+                textures = List.copyOf(candidates);
+            }
         }
 
         if (textures.isEmpty()) {
