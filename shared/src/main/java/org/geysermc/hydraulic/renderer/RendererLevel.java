@@ -31,7 +31,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkSource;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.level.entity.EntityLookup;
+import net.minecraft.world.level.entity.EntitySectionStorage;
 import net.minecraft.world.level.entity.LevelEntityGetter;
+import net.minecraft.world.level.entity.LevelEntityGetterAdapter;
+import net.minecraft.world.level.entity.Visibility;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.Fluid;
@@ -54,6 +58,8 @@ import java.util.List;
  */
 final class RendererLevel extends Level {
     private final MinecraftServer server;
+    private final LevelEntityGetter<Entity> entities = new LevelEntityGetterAdapter<>(
+            new EntityLookup<>(), new EntitySectionStorage<>(Entity.class, _ -> Visibility.HIDDEN));
     private BlockEntity entity;
 
     /**
@@ -241,7 +247,7 @@ final class RendererLevel extends Level {
 
     @Override
     protected LevelEntityGetter<Entity> getEntities() {
-        throw new UnsupportedOperationException("There are no entities");
+        return this.entities;
     }
 
     @Override

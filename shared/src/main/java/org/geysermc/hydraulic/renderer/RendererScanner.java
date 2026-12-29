@@ -40,7 +40,8 @@ final class RendererScanner {
             }
 
             ModelLayerLocation location = Conduits.as(first, ModelLayerLocation.class, conduit);
-            if (location != null && location.model() != null) {
+            if (location != null && location.layer() != null && location.model() != null
+                    && location.model().namespace() != null && location.model().path() != null) {
                 this.layers.add(new ModelLayerRegistration(location, second));
             }
         }).scanAll();

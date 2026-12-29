@@ -11,7 +11,7 @@ import org.geysermc.hydraulic.entity.animation.Values;
 import org.geysermc.hydraulic.util.RegistryUtil;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Arrays;
+import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -24,7 +24,7 @@ final class BlockEntityTypes {
     private static final String EXTRACT_RENDER_STATE = "extractRenderState";
 
     // The class of the block entities of mods -> their types
-    private final Map<String, Set<BlockEntityType<?>>> types = new HashMap<>();
+    private final Map<Class<?>, Set<BlockEntityType<?>>> types = new HashMap<>();
 
     BlockEntityTypes() {
         BuiltInRegistries.BLOCK.stream()
@@ -33,7 +33,7 @@ final class BlockEntityTypes {
                     try {
                         BlockEntity entity = ((EntityBlock) block).newBlockEntity(BlockPos.ZERO, block.defaultBlockState());
                         if (entity != null) {
-                            this.types.computeIfAbsent(entity.getClass().getName(), _ -> new HashSet<>()).add(entity.getType());
+                            this.types.computeIfAbsent(entity.getClass(), _ -> new HashSet<>()).add(entity.getType());
                         }
                     } catch (RuntimeException | LinkageError _) {
                         // Can't be drawn either
@@ -55,25 +55,41 @@ final class BlockEntityTypes {
         }
 
         // Most only have what builds the type, which knows the class of the block entities
-        Value factory = Values.find(value, inner -> inner instanceof Value.Lambda lambda && this.types.containsKey(Values.created(lambda)));
-        Set<BlockEntityType<?>> created = factory instanceof Value.Lambda lambda ? this.types.get(Values.created(lambda)) : Set.of();
+        Set<BlockEntityType<?>> created = new HashSet<>();
+        Values.find(value, inner -> {
+            if (inner instanceof Value.Lambda lambda) {
+                String name = Values.created(lambda);
+                this.types.forEach((type, types) -> {
+                    if (type.getName().equals(name)) {
+                        created.addAll(types);
+                    }
+                });
+            }
+            return !created.isEmpty();
+        });
         Identifier named = created.size() == 1 ? null : RegistryUtil.namedId(BuiltInRegistries.BLOCK_ENTITY_TYPE, value);
         return named == null ? created : Set.of(BuiltInRegistries.BLOCK_ENTITY_TYPE.getValue(named));
     }
 
     /**
-     * Finds the types that a renderer is made for.
+     * Finds the types that a renderer is made for, including those of block entities that extend others.
      *
      * @param renderer the class of the renderer
      * @return the types, which are none if they can't be found
      */
     @NotNull
     Set<BlockEntityType<?>> find(@NotNull Class<?> renderer) {
-        return Arrays.stream(renderer.getMethods())
-                .filter(method -> method.getName().equals(EXTRACT_RENDER_STATE))
-                .map(method -> this.types.getOrDefault(method.getParameterTypes()[0].getName(), Set.of()))
-                .filter(types -> !types.isEmpty())
-                .findFirst()
-                .orElse(Set.of());
+        Set<BlockEntityType<?>> found = new HashSet<>();
+        for (Method method : renderer.getMethods()) {
+            // Ignores what is made for anything, like the methods that generics add
+            if (method.getName().equals(EXTRACT_RENDER_STATE) && this.types.containsKey(method.getParameterTypes()[0])) {
+                this.types.forEach((type, types) -> {
+                    if (method.getParameterTypes()[0].isAssignableFrom(type)) {
+                        found.addAll(types);
+                    }
+                });
+            }
+        }
+        return found;
     }
 }
