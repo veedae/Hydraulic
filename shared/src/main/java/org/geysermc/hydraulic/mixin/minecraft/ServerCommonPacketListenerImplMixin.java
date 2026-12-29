@@ -5,6 +5,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
@@ -13,6 +15,7 @@ import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.inventory.InventoryMenu;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.hydraulic.entity.runtime.SyncedValues;
 import org.geysermc.hydraulic.particle.ModdedParticles;
@@ -32,6 +35,9 @@ import java.util.List;
  */
 @Mixin(ServerCommonPacketListenerImpl.class)
 public abstract class ServerCommonPacketListenerImplMixin {
+    // Mods can add more, such as for trinkets, which Geyser doesn't have a place for
+    @Unique
+    private static final int INVENTORY_SLOTS = InventoryMenu.SHIELD_SLOT + 1;
 
     @Inject(
             method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V",
@@ -46,13 +52,32 @@ public abstract class ServerCommonPacketListenerImplMixin {
         }
     }
 
+    /**
+     * Leaves out what Geyser can't read.
+     */
+    @Inject(
+            method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private void hydraulic$leaveOut(Packet<?> packet, @Nullable ChannelFutureListener listener, CallbackInfo ci) {
+        boolean unreadable = switch (packet) {
+            case ClientboundContainerSetSlotPacket slot -> slot.getContainerId() == InventoryMenu.CONTAINER_ID && slot.getSlot() >= INVENTORY_SLOTS;
+            default -> false;
+        };
+
+        if (unreadable && this.hydraulic$isBedrock()) {
+            ci.cancel();
+        }
+    }
+
     @ModifyVariable(
             method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V",
             at = @At("HEAD"),
             argsOnly = true
     )
     private Packet<?> hydraulic$forBedrock(Packet<?> packet) {
-        if (!(packet instanceof ClientboundSoundPacket || packet instanceof ClientboundSoundEntityPacket
+        if (!(packet instanceof ClientboundSoundPacket || packet instanceof ClientboundSoundEntityPacket || packet instanceof ClientboundContainerSetContentPacket
                 || packet instanceof ClientboundSetEntityDataPacket || packet instanceof ClientboundBundlePacket) || !this.hydraulic$isBedrock()) {
             return packet;
         }
@@ -74,6 +99,10 @@ public abstract class ServerCommonPacketListenerImplMixin {
 
         if (packet instanceof ClientboundSetEntityDataPacket data) {
             return SyncedValues.forGeyser(data, this.hydraulic$entity(data.id()));
+        }
+
+        if (packet instanceof ClientboundContainerSetContentPacket content && content.containerId() == InventoryMenu.CONTAINER_ID && content.items().size() > INVENTORY_SLOTS) {
+            return new ClientboundContainerSetContentPacket(content.containerId(), content.stateId(), content.items().subList(0, INVENTORY_SLOTS), content.carriedItem());
         }
 
         if (packet instanceof ClientboundSoundPacket sound && hydraulic$isModded(sound.getSound())) {
