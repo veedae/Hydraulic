@@ -40,6 +40,18 @@ public final class StateDefinition {
             properties.put(property.getName(), valueName(property, state));
         }
 
+        return variants(properties);
+    }
+
+    /**
+     * Gets what is drawn for a state of the block.
+     *
+     * @param properties the value of each property
+     * @return the variants to draw, which is empty if the blockstate file doesn't cover the state
+     * @see #variants(net.minecraft.world.level.block.state.BlockState)
+     */
+    @NotNull
+    public List<MultiVariant> variants(@NotNull Map<String, String> properties) {
         for (Map.Entry<Map<String, String>, MultiVariant> variant : this.variants.entrySet()) {
             if (properties.entrySet().containsAll(variant.getKey().entrySet())) {
                 return List.of(variant.getValue());

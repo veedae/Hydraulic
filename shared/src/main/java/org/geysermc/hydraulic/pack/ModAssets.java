@@ -8,6 +8,7 @@ import org.geysermc.pack.converter.util.JsonMappings;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.ResourcePack;
+import team.unnamed.creative.blockstate.BlockState;
 import team.unnamed.creative.equipment.Equipment;
 import team.unnamed.creative.item.Item;
 import team.unnamed.creative.model.Model;
@@ -26,6 +27,7 @@ import java.util.stream.Collectors;
 public final class ModAssets implements ModelStitcher.Provider {
     private static final String TEXTURES_DIRECTORY = "textures/";
 
+    private final Map<Key, BlockState> blockStates = new HashMap<>();
     private final Map<Key, Item> items = new HashMap<>();
     private final Map<Key, Equipment> equipment = new HashMap<>();
     private final Map<Key, Model> models = new HashMap<>();
@@ -41,19 +43,36 @@ public final class ModAssets implements ModelStitcher.Provider {
     public ModAssets(@NotNull Collection<ModInfo> mods, @NotNull Map<String, List<ResourcePack>> modPacks, @NotNull ResourcePack vanillaPack) {
         for (ModInfo mod : mods) {
             for (ResourcePack pack : modPacks.get(mod.id())) {
-                addAssets(pack);
+                add(pack);
                 pack.textures().forEach(texture -> this.textureOwners.putIfAbsent(texture.key(), mod));
             }
         }
 
-        addAssets(vanillaPack);
+        add(vanillaPack);
     }
 
-    private void addAssets(ResourcePack pack) {
+    /**
+     * Adds the assets of a pack, except for ones that already exist.
+     *
+     * @param pack the pack
+     */
+    void add(@NotNull ResourcePack pack) {
+        pack.blockStates().forEach(blockState -> this.blockStates.putIfAbsent(blockState.key(), blockState));
         pack.items().forEach(item -> this.items.putIfAbsent(item.key(), item));
         pack.equipment().forEach(equipment -> this.equipment.putIfAbsent(equipment.key(), equipment));
         pack.models().forEach(model -> this.models.putIfAbsent(model.key(), model));
         pack.textures().forEach(texture -> this.textures.putIfAbsent(texture.key(), texture));
+    }
+
+    /**
+     * Gets a blockstate file.
+     *
+     * @param key the key of the block
+     * @return the blockstate file, or null if it doesn't exist
+     */
+    @Nullable
+    public BlockState blockState(@NotNull Key key) {
+        return this.blockStates.get(key);
     }
 
     /**
