@@ -15,7 +15,7 @@ public interface AssetGenerator {
      *
      * @param mod the mod
      * @param assets the assets that are in the jars of all mods and vanilla
-     * @param pack the pack to add the generated assets to, which are used like they were in the mod's jar
+     * @param pack the pack to add the generated assets to, which are used instead of ones with the same name
      */
     void generate(@NotNull ModInfo mod, @NotNull ModAssets assets, @NotNull ResourcePack pack);
 }

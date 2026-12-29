@@ -58,7 +58,8 @@ public class PackUtil {
 
         Model current = model;
         Key parentKey;
-        while ((parentKey = current.parent()) != null) {
+        // Broken models can be their own parent
+        while ((parentKey = current.parent()) != null && !keys.contains(parentKey)) {
             keys.add(parentKey);
 
             Model parent = provider.model(parentKey);

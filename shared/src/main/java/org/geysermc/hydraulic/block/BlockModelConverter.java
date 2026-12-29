@@ -6,6 +6,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -200,7 +201,7 @@ public final class BlockModelConverter {
      * of the item instead. Those are nearly always the same, and in its definition.
      */
     private BlockTints tints(Block block) {
-        for (ReferenceItemModel itemModel : ItemModels.inInventory(this.context.allAssets(), block.asItem())) {
+        for (ReferenceItemModel itemModel : ItemModels.inInventory(this.context.allAssets(), item(block))) {
             List<BlockTint> tints = tints(itemModel);
             boolean tintable = model(itemModel.model()).elements().stream()
                     .flatMap(element -> element.faces().values().stream())
@@ -213,6 +214,12 @@ public final class BlockModelConverter {
         }
 
         return new BlockTints(List.of(), BlockTint.guess(block), true);
+    }
+
+    // Items that place their block in their own way aren't linked to it, but have the same name
+    private static Item item(Block block) {
+        Item item = block.asItem();
+        return item == Items.AIR ? BuiltInRegistries.ITEM.getValue(BuiltInRegistries.BLOCK.getKey(block)) : item;
     }
 
     private List<BlockTint> tints(ReferenceItemModel model) {
@@ -247,7 +254,7 @@ public final class BlockModelConverter {
             BlockModel model = model(variant.model());
             if (model == BlockModel.MISSING && variant instanceof ExtendedVariant extended && extended.hydraulic$isCustom()) {
                 // The item is the best hint for what the mod draws, there's nothing to show without it
-                model = itemModel(BuiltInRegistries.BLOCK.getValue(block).asItem());
+                model = itemModel(item(BuiltInRegistries.BLOCK.getValue(block)));
                 if (model == null) {
                     continue;
                 }
