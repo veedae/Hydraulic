@@ -20,6 +20,7 @@ import org.geysermc.geyser.api.item.custom.v2.component.geyser.GeyserBlockPlacer
 import org.geysermc.geyser.api.item.custom.v2.component.geyser.GeyserChargeable;
 import org.geysermc.geyser.api.item.custom.v2.component.geyser.GeyserItemDataComponents;
 import org.geysermc.geyser.api.util.Unit;
+import org.geysermc.hydraulic.block.BlockIdentifiers;
 import org.geysermc.hydraulic.component.ComponentConverter;
 import org.geysermc.hydraulic.pack.ModAssets;
 import org.geysermc.hydraulic.pack.PackLogListener;
@@ -169,7 +170,7 @@ public class ItemPackModule extends PackModule<ItemPackModule> {
                 Identifier shownBlock = context.storage().itemBlocks().get(item);
                 if (item instanceof BlockItem blockItem) {
                     if (shownBlock == null) {
-                        shownBlock = BuiltInRegistries.BLOCK.getKey(blockItem.getBlock());
+                        shownBlock = BlockIdentifiers.of(blockItem.getBlock());
                     }
 
                     CreativeMappings.setupBlock(blockItem.getBlock(), customItemOptions);

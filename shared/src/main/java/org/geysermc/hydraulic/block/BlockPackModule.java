@@ -56,7 +56,6 @@ import java.util.Map;
 public class BlockPackModule extends PackModule<BlockPackModule> {
     // TODO: Use destructible_by_mining false for unbreakable blocks once Geyser's API supports it
     private static final float UNBREAKABLE_DESTROY_TIME = 1_000_000f;
-    private static final String ITEM_BLOCK_SUFFIX = "_inventory";
     private static final TransformationComponent NOT_ROTATED = new TransformationComponent(0, 0, 0);
 
     // Mod id -> converter
@@ -105,7 +104,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         BlockVisuals placed = this.visuals.get(Block.byItem(item));
         if (placed == null || !visual.equals(placed.states().defaultValue())) {
             this.itemVisuals.put(item, visual);
-            context.storage().itemBlocks().put(item, BuiltInRegistries.ITEM.getKey(item).withSuffix(ITEM_BLOCK_SUFFIX));
+            context.storage().itemBlocks().put(item, BlockIdentifiers.inInventory(item));
         }
     }
 
@@ -126,7 +125,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         BlockSounds sounds = BlockSounds.of(context.registryValues(BuiltInRegistries.BLOCK));
         sounds.blocks().forEach(bedrockPack::addBlock);
         context.storage().itemBlocks().forEach((item, identifier) -> {
-            Blocks placed = sounds.blocks().get(BuiltInRegistries.BLOCK.getKey(Block.byItem(item)).toString());
+            Blocks placed = sounds.blocks().get(BlockIdentifiers.of(Block.byItem(item)).toString());
             if (placed != null) {
                 bedrockPack.addBlock(identifier.toString(), placed);
             }
@@ -176,10 +175,10 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 .friction(Math.clamp(1 - block.getFriction(), 0, 0.9f))
                 .destructibleByMining(block.defaultDestroyTime() < 0 ? UNBREAKABLE_DESTROY_TIME : block.defaultDestroyTime()); // TODO: Check
 
-        Identifier blockLocation = BuiltInRegistries.BLOCK.getKey(block);
+        Identifier identifier = BlockIdentifiers.of(block);
         CustomBlockData.Builder builder = NonVanillaCustomBlockData.builder()
-                .name(blockLocation.getPath())
-                .namespace(blockLocation.getNamespace())
+                .name(identifier.getPath())
+                .namespace(identifier.getNamespace())
                 .includedInCreativeInventory(true)
                 .components(components.base().build())
                 .permutations(components.permutations());
