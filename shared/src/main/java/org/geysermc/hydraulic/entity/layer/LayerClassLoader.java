@@ -112,6 +112,20 @@ final class LayerClassLoader extends ClientClassLoader {
         return geometry(name);
     }
 
+    // Libraries can add methods to vanilla's classes, which are named after the library
+    @Override
+    protected boolean hasMember(@NotNull String owner, @NotNull String name, @NotNull String descriptor) {
+        if (!name.contains("$")) {
+            return true;
+        }
+
+        try {
+            return declares(Class.forName(geometry(owner).replace('/', '.'), false, this), name, descriptor);
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /**
      * Checks whether a class is one that vanilla builds entity models with, and Hydraulic has its own of.
      *
