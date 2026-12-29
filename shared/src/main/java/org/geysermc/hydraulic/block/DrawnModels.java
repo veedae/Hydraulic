@@ -102,8 +102,8 @@ final class DrawnModels {
     private static Element grow(Element element, float distance) {
         Vector3Float offset = new Vector3Float(distance, distance, distance);
         return element.toBuilder()
-                .from(ElementBaker.clamp(element.from().subtract(offset)))
-                .to(ElementBaker.clamp(element.to().add(offset)))
+                .from(element.from().subtract(offset))
+                .to(element.to().add(offset))
                 .build();
     }
 

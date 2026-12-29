@@ -434,7 +434,8 @@ public final class BlockModelConverter {
      *
      * @return the identifier of the geometry
      */
-    private String addGeometry(Key key, List<Element> elements, Map<ItemTransform.Type, ItemTransform> display) {
+    private String addGeometry(Key key, List<Element> modelElements, Map<ItemTransform.Type, ItemTransform> display) {
+        List<Element> elements = SizeLimit.fit(modelElements);
         String baseName = GeoUtil.geometryName(key);
         String name = baseName;
         // Models with the same shape can still need different slots, e.g. if only one of them is tinted
