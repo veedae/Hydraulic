@@ -1,0 +1,48 @@
+package org.geysermc.hydraulic.renderer;
+
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
+
+/**
+ * Draws blocks with the renderers of vanilla and mods. What does so lives in a {@link RendererClassLoader}, so the
+ * objects of the client are only known as such in there.
+ */
+public interface BlockDrawer {
+    /**
+     * Adds a model that renderers can use.
+     *
+     * @param model the name of the model
+     * @param layer the layer of the model
+     * @param definition the {@code LayerDefinition}
+     */
+    void addLayer(@NotNull Identifier model, @NotNull String layer, @NotNull Object definition);
+
+    /**
+     * Adds a renderer.
+     *
+     * @param type the type of block entity it is for
+     * @param provider the {@code BlockEntityRendererProvider}
+     */
+    void addRenderer(@NotNull BlockEntityType<?> type, @NotNull Object provider);
+
+    /**
+     * Checks whether there is a renderer for a type of block entity.
+     *
+     * @param type the type
+     * @return whether there is
+     */
+    boolean hasRenderer(@NotNull BlockEntityType<?> type);
+
+    /**
+     * Draws a block.
+     *
+     * @param entity the block entity, which is in a level
+     * @return the cubes that were drawn
+     */
+    @NotNull
+    List<DrawnCube> draw(@NotNull BlockEntity entity);
+}

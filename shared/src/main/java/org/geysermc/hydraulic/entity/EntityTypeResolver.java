@@ -101,26 +101,14 @@ final class EntityTypeResolver {
     @Nullable
     static String entityClass(@Nullable Value type) {
         Value factory = Values.find(type, value -> value instanceof Value.Lambda lambda && lambda.descriptor().endsWith(ENTITY_FACTORY));
-        String created = factory instanceof Value.Lambda lambda ? created(lambda) : null;
+        String created = factory instanceof Value.Lambda lambda ? Values.created(lambda) : null;
         if (created != null) {
             return created;
         }
 
         // Libraries can have a factory of their own, which is still mostly a reference to the constructor
         Value constructor = Values.find(type, value -> value instanceof Value.Lambda lambda && CONSTRUCTOR.equals(lambda.implMethod()));
-        return constructor instanceof Value.Lambda lambda ? created(lambda) : null;
-    }
-
-    @Nullable
-    private static String created(@NotNull Value.Lambda factory) {
-        if (factory.implMethod() == null) {
-            return null;
-        }
-
-        String created = factory.implMethod().equals(CONSTRUCTOR)
-                ? factory.implOwner().replace('/', '.')
-                : org.objectweb.asm.Type.getReturnType(factory.implDescriptor()).getClassName();
-        return created.equals(Object.class.getName()) ? null : created;
+        return constructor instanceof Value.Lambda lambda ? Values.created(lambda) : null;
     }
 
     /**

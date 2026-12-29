@@ -4,6 +4,7 @@ import org.geysermc.conduit.Summary;
 import org.geysermc.conduit.Value;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.objectweb.asm.Type;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -19,6 +20,8 @@ import java.util.function.UnaryOperator;
  * Searches and rewrites summarized values.
  */
 public final class Values {
+    private static final String CONSTRUCTOR = "<init>";
+
     /**
      * Checks whether a value or anything it is built from matches.
      *
@@ -60,6 +63,24 @@ public final class Values {
         }
 
         return null;
+    }
+
+    /**
+     * Gets the class of what a lambda creates.
+     *
+     * @param factory the lambda
+     * @return the name of the class, or null if it isn't known
+     */
+    @Nullable
+    public static String created(@NotNull Value.Lambda factory) {
+        if (factory.implMethod() == null) {
+            return null;
+        }
+
+        String created = factory.implMethod().equals(CONSTRUCTOR)
+                ? factory.implOwner().replace('/', '.')
+                : Type.getReturnType(factory.implDescriptor()).getClassName();
+        return created.equals(Object.class.getName()) ? null : created;
     }
 
     /**
