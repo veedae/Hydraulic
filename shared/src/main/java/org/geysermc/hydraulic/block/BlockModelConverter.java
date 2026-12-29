@@ -132,11 +132,15 @@ public final class BlockModelConverter {
         Map<List<MultiVariant>, List<Part>> variantParts = new HashMap<>();
         DrawnModels drawn = new DrawnModels(HydraulicKey.of(id), this.defaultDisplay);
         StateValues<List<Part>> parts = StateValues.of(block, state -> {
+            boolean invisible = state.getRenderShape() == RenderShape.INVISIBLE;
             List<Part> models = List.of();
-            if (state.getRenderShape() != RenderShape.INVISIBLE) {
+            if (!invisible || state.hasBlockEntity()) {
                 models = definition == null ? List.of(Part.MISSING) : variantParts.computeIfAbsent(definition.variants(state), variants -> parts(id, variants, tints));
             }
-            return withDrawn(drawn, state, models);
+
+            List<Part> shown = withDrawn(drawn, state, invisible ? List.of() : models);
+            // Mods only add models to an invisible block if its renderer uses them, e.g. to move them
+            return shown.isEmpty() ? models : shown;
         });
         if (parts.values().stream().anyMatch(stateParts -> stateParts.size() > 1)) {
             return combineParts(id, block, parts);
