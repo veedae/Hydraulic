@@ -60,6 +60,7 @@ import java.util.TreeMap;
 public class BlockPackModule extends PackModule<BlockPackModule> {
     // TODO: Use destructible_by_mining false for unbreakable blocks once Geyser's API supports it
     private static final float UNBREAKABLE_DESTROY_TIME = 1_000_000f;
+    private static final int MAX_LIGHT = 15;
     private static final TransformationComponent NOT_ROTATED = new TransformationComponent(0, 0, 0);
 
     // Mod id -> converter
@@ -85,17 +86,29 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         BlockModelConverter converter = new BlockModelConverter(context, this.renderers(context));
         this.converters.put(context.mod().id(), converter);
         for (Block block : context.registryValues(BuiltInRegistries.BLOCK)) {
-            Identifier blockLocation = BuiltInRegistries.BLOCK.getKey(block);
-            try {
-                this.visuals.put(block, converter.convert(block, definitions.get(blockLocation.toString())));
-            } catch (Exception e) {
-                context.logger().error("Failed to convert the models of block {}", blockLocation, e);
-                this.visuals.put(block, converter.convert(block, null));
+            StateDefinition definition = definitions.get(BuiltInRegistries.BLOCK.getKey(block).toString());
+            if (!this.convertBlock(context, converter, block, definition) && definition != null) {
+                this.convertBlock(context, converter, block, null);
             }
         }
 
         for (Item item : context.registryValues(BuiltInRegistries.ITEM)) {
-            convertItem(context, converter, item);
+            try {
+                convertItem(context, converter, item);
+            } catch (Exception | LinkageError e) {
+                context.logger().error("Failed to convert the models of item {}", BuiltInRegistries.ITEM.getKey(item), e);
+            }
+        }
+    }
+
+    private boolean convertBlock(@NotNull PackPreProcessContext<BlockPackModule> context, @NotNull BlockModelConverter converter,
+                                 @NotNull Block block, @Nullable StateDefinition definition) {
+        try {
+            this.visuals.put(block, converter.convert(block, definition));
+            return true;
+        } catch (Exception | LinkageError e) {
+            context.logger().error("Failed to convert the models of block {}", BuiltInRegistries.BLOCK.getKey(block), e);
+            return false;
         }
     }
 
@@ -180,7 +193,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         for (Block block : context.registryValues(BuiltInRegistries.BLOCK)) {
             try {
                 registerBlock(context.event(), block);
-            } catch (Exception e) {
+            } catch (Exception | LinkageError e) {
                 context.logger().error("Failed to register block {}", BuiltInRegistries.BLOCK.getKey(block), e);
             }
         }
@@ -188,7 +201,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         context.storage().itemBlocks().forEach((item, identifier) -> {
             try {
                 registerItemBlock(context.event(), item, identifier);
-            } catch (Exception e) {
+            } catch (Exception | LinkageError e) {
                 context.logger().error("Failed to register block {}", identifier, e);
             }
         });
@@ -274,9 +287,9 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 CustomBlockComponents.Builder::selectionBox);
         components.add(StateValues.of(block, state -> BlockShapes.collisionBoxes(state, states.get(state).rotX(), states.get(state).rotY())),
                 CustomBlockComponents.Builder::collisionBoxes);
-        components.add(StateValues.of(block, BlockState::getLightEmission), CustomBlockComponents.Builder::lightEmission);
+        components.add(StateValues.of(block, state -> Math.clamp(state.getLightEmission(), 0, MAX_LIGHT)), CustomBlockComponents.Builder::lightEmission);
         // Water is a separate block on Bedrock which dims light by itself, so only count what the block does
-        components.add(StateValues.of(block, state -> state.trySetValue(BlockStateProperties.WATERLOGGED, false).getLightDampening()),
+        components.add(StateValues.of(block, state -> Math.clamp(state.trySetValue(BlockStateProperties.WATERLOGGED, false).getLightDampening(), 0, MAX_LIGHT)),
                 CustomBlockComponents.Builder::lightDampening);
         return components;
     }

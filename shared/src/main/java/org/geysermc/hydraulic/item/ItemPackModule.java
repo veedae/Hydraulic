@@ -57,23 +57,29 @@ public class ItemPackModule extends PackModule<ItemPackModule> {
         ModAssets assets = context.allAssets();
         PackLogListener logListener = new PackLogListener(context.logger());
         for (Item item : context.registryValues(BuiltInRegistries.ITEM)) {
-            Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item);
-
-            List<Model> models = ItemModels.inInventory(assets, item).stream()
-                    .map(reference -> assets.model(reference.model()))
-                    .filter(Objects::nonNull)
-                    .toList();
-            if (models.stream().anyMatch(model -> PackUtil.modelParents(assets, model).contains(Model.ITEM_HANDHELD))) {
-                this.handheldItems.add(item);
+            try {
+                this.findIcon(context, assets, item, logListener);
+            } catch (Exception | LinkageError e) {
+                context.logger().error("Failed to read the models of item {}", BuiltInRegistries.ITEM.getKey(item), e);
             }
+        }
+    }
 
-            // Everything else is shown as a block, see BlockPackModule
-            ItemIcon icon = ItemIcon.of(assets, item, logListener);
-            if (icon != null) {
-                this.icons.put(item, icon);
-            } else if (models.isEmpty() && !(item instanceof BlockItem)) {
-                context.logger().warn("Item {} has no models, skipping its icon", itemLocation);
-            }
+    private void findIcon(@NotNull PackPreProcessContext<ItemPackModule> context, @NotNull ModAssets assets, @NotNull Item item, @NotNull PackLogListener logListener) {
+        List<Model> models = ItemModels.inInventory(assets, item).stream()
+                .map(reference -> assets.model(reference.model()))
+                .filter(Objects::nonNull)
+                .toList();
+        if (models.stream().anyMatch(model -> PackUtil.modelParents(assets, model).contains(Model.ITEM_HANDHELD))) {
+            this.handheldItems.add(item);
+        }
+
+        // Everything else is shown as a block, see BlockPackModule
+        ItemIcon icon = ItemIcon.of(assets, item, logListener);
+        if (icon != null) {
+            this.icons.put(item, icon);
+        } else if (models.isEmpty() && !(item instanceof BlockItem)) {
+            context.logger().warn("Item {} has no models, skipping its icon", BuiltInRegistries.ITEM.getKey(item));
         }
     }
 
@@ -91,13 +97,17 @@ public class ItemPackModule extends PackModule<ItemPackModule> {
             }
 
             Identifier itemLocation = BuiltInRegistries.ITEM.getKey(item);
-            String path = icon.addTo(bedrockPack, assets, context.mod(), itemLocation);
-            if (path == null) {
-                context.logger().warn("Could not find any texture for the icon of {}", itemLocation);
-                continue;
-            }
+            try {
+                String path = icon.addTo(bedrockPack, assets, context.mod(), itemLocation);
+                if (path == null) {
+                    context.logger().warn("Could not find any texture for the icon of {}", itemLocation);
+                    continue;
+                }
 
-            bedrockPack.addItemTexture(itemLocation.toString(), path);
+                bedrockPack.addItemTexture(itemLocation.toString(), path);
+            } catch (RuntimeException e) {
+                context.logger().error("Failed to add the icon of {}", itemLocation, e);
+            }
         }
     }
 
@@ -201,7 +211,7 @@ public class ItemPackModule extends PackModule<ItemPackModule> {
                 customItemDefinition.bedrockOptions(customItemOptions);
 
                 event.register(customItemDefinition.build());
-            } catch (Exception e) {
+            } catch (Exception | LinkageError e) {
                 context.logger().error("Unable to register {}:", itemLocation, e);
             }
         }
