@@ -30,6 +30,7 @@
     "geyser.EntityUtilsMixin",
     "geyser.ItemTranslatorMixin",
     "geyser.JavaAddEntityTranslatorMixin",
+    "geyser.MinecraftLocaleMixin",
     "geyser.MinecraftTypesMixin"
   ],
   "injectors": {
