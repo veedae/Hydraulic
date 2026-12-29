@@ -54,9 +54,9 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * A level that is only there for renderers to look at. It has a single block, time stands still and it is always bright.
+ * A level that is only there for renderers and entities to look at. It has a single block, time stands still and it is always bright.
  */
-final class RendererLevel extends Level {
+public final class RendererLevel extends Level {
     private final MinecraftServer server;
     private final LevelEntityGetter<Entity> entities = new LevelEntityGetterAdapter<>(
             new EntityLookup<>(), new EntitySectionStorage<>(Entity.class, _ -> Visibility.HIDDEN));
@@ -65,7 +65,7 @@ final class RendererLevel extends Level {
     /**
      * @param server the server, whose own levels don't have to be loaded yet
      */
-    RendererLevel(@NotNull MinecraftServer server) {
+    public RendererLevel(@NotNull MinecraftServer server) {
         super(server.getWorldData().overworldData(), Level.OVERWORLD, server.registryAccess(),
                 server.registryAccess().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD), true, false, 0, 0);
         this.server = server;

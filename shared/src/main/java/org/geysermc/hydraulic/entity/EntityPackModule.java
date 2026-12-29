@@ -82,7 +82,7 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
             return;
         }
 
-        EntityScanner scanner = new EntityScanner(conduit, context.logger(), context.allAssets().textures());
+        EntityScanner scanner = new EntityScanner(conduit, context.logger(), context.allAssets().textures(), new ThrownItems(context.hydraulic(), context.logger())::get);
         List<CustomEntity> entities;
         // Closing releases the extracted nested jars
         try (URLClassLoader loader = conduit.classLoader()) {

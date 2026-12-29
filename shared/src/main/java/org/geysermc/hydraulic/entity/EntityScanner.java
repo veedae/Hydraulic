@@ -3,6 +3,7 @@ package org.geysermc.hydraulic.entity;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+import net.minecraft.world.item.Item;
 import org.geysermc.conduit.ConduitContext;
 import org.geysermc.conduit.Conduits;
 import org.geysermc.conduit.Summary;
@@ -43,6 +44,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Scans a mod's jars for its entity types, the renderers registered for them, and the model
@@ -61,23 +63,26 @@ public final class EntityScanner {
     private final ConduitContext context;
     private final Logger logger;
     private final Collection<String> textures;
+    private final Function<Identifier, Item> thrownItems;
     private final List<GeckoLibEntity> geckoLibEntities = new ArrayList<>();
     private final List<SpriteEntity> spriteEntities = new ArrayList<>();
     private final Map<Identifier, String> entityClasses = new HashMap<>();
 
     public EntityScanner(@NotNull ConduitContext context, @NotNull Logger logger) {
-        this(context, logger, List.of());
+        this(context, logger, List.of(), _ -> null);
     }
 
     /**
      * @param context the mod to scan
      * @param logger the logger
      * @param textures every texture there is, as {@code namespace:path}
+     * @param thrownItems gets the item an entity type is drawn as, or null if it has none
      */
-    public EntityScanner(@NotNull ConduitContext context, @NotNull Logger logger, @NotNull Collection<String> textures) {
+    public EntityScanner(@NotNull ConduitContext context, @NotNull Logger logger, @NotNull Collection<String> textures, @NotNull Function<Identifier, Item> thrownItems) {
         this.context = context;
         this.logger = logger;
         this.textures = textures;
+        this.thrownItems = thrownItems;
     }
 
     /**
@@ -143,7 +148,7 @@ public final class EntityScanner {
                         ? model(binding, layers)
                         : layers.get(layerKey(id.getNamespace(), id.getPath(), DEFAULT_LAYER));
 
-                SpriteEntity sprite = model != null || renderer.summary() == null ? null : SpriteEntity.read(vm, id, renderer.entityClass(), renderer.summary());
+                SpriteEntity sprite = model != null || renderer.summary() == null ? null : SpriteEntity.read(vm, id, renderer.entityClass(), renderer.summary(), this.thrownItems);
                 if (sprite != null) {
                     this.spriteEntities.add(sprite);
                     continue;
