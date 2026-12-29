@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "minecraft.AbstractContainerMenuAccessor",
+    "minecraft.ArgumentNodeStubMixin",
     "minecraft.ByteBufCodecsMixin",
     "minecraft.DataComponentPatchMixin",
     "minecraft.EntityInvoker",
