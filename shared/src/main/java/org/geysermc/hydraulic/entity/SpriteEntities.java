@@ -5,7 +5,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
 import org.geysermc.geyser.api.entity.custom.CustomEntityDefinition;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineEntitiesEvent;
+import org.geysermc.hydraulic.block.BlockModel;
 import org.geysermc.hydraulic.item.ItemIcon;
+import org.geysermc.hydraulic.item.ItemModels;
 import org.geysermc.hydraulic.pack.PackLogListener;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.util.GeoUtil;
@@ -18,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -86,8 +89,25 @@ final class SpriteEntities {
 
     @Nullable
     private static String texture(@NotNull PackPostProcessContext<?> context, @NotNull SpriteEntity sprite) {
-        ItemIcon icon = sprite.item() == null ? null : ItemIcon.of(context.allAssets(), sprite.item(), new PackLogListener(context.logger()));
-        return icon == null ? null : icon.addTo(context.bedrockResourcePack(), context.allAssets(), context.mod(), BuiltInRegistries.ITEM.getKey(sprite.item()));
+        if (sprite.item() == null) {
+            return null;
+        }
+
+        PackLogListener logListener = new PackLogListener(context.logger());
+        ItemIcon icon = ItemIcon.of(context.allAssets(), sprite.item(), logListener);
+        if (icon != null) {
+            return icon.addTo(context.bedrockResourcePack(), context.allAssets(), context.mod(), BuiltInRegistries.ITEM.getKey(sprite.item()));
+        }
+
+        // Items with a 3D model, such as blocks, have no icon
+        return ItemModels.inInventory(context.allAssets(), sprite.item()).stream()
+                .map(reference -> context.allAssets().model(reference.model()))
+                .filter(Objects::nonNull)
+                .map(model -> BlockModel.of(context.allAssets(), model, logListener).texture(BlockModel.PARTICLE))
+                .filter(particle -> particle != null && particle.key() != null && context.allAssets().texture(particle.key()) != null)
+                .findFirst()
+                .map(particle -> context.allAssets().bedrockPath(particle.key()))
+                .orElse(null);
     }
 
     // Everything here is what Bedrock itself draws snowballs with

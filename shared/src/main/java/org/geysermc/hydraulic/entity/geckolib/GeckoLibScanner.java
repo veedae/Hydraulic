@@ -33,6 +33,8 @@ import java.util.Set;
 public final class GeckoLibScanner {
     private static final String GEO_ENTITY_RENDERER = "com/geckolib/renderer/GeoEntityRenderer";
     private static final String DEFAULT_ANIMATIONS = "com/geckolib/constant/DefaultAnimations";
+    private static final String MODELS = "models/";
+    private static final String GEOMETRY = ".geo.json";
     private static final String WITH_PREFIX = "withPrefix";
     private static final String WITH_PATH = "withPath";
     private static final String ADD_DATA = "addGeckolibData";
@@ -77,14 +79,14 @@ public final class GeckoLibScanner {
         }
 
         // A renderer given only its entity type uses a DefaultedEntityGeoModel named after it.
-        models = models == null ? new Variants(List.of(id.withPrefix("entity/").toString()), null) : models;
+        models = models == null ? new Variants(List.of(defaultModel(context, id).toString()), null) : models;
         textures = textures == null ? new Variants(List.of(id.withPath(path -> "textures/entity/" + path + ".png").toString()), null) : textures;
         animations = animations == null ? Identifier.parse(models.ids().getFirst()) : animations;
 
         List<String> found = new ArrayList<>();
         List<JsonObject> geometries = new ArrayList<>();
         for (String geometry : models.ids()) {
-            JsonObject geo = read(context, Identifier.parse(geometry), "models/", ".geo.json");
+            JsonObject geo = read(context, Identifier.parse(geometry), MODELS, GEOMETRY);
             if (geo != null) {
                 found.add(geometry);
                 geometries.add(geo);
@@ -297,6 +299,15 @@ public final class GeckoLibScanner {
         }
 
         return heads;
+    }
+
+    /**
+     * Gets the model that is named after an entity. Mods that pick it in their own way don't always have a folder for those.
+     */
+    @NotNull
+    private static Identifier defaultModel(@NotNull ConduitContext context, @NotNull Identifier id) {
+        Identifier model = id.withPrefix("entity/");
+        return read(context, model, MODELS, GEOMETRY) == null && read(context, id, MODELS, GEOMETRY) != null ? id : model;
     }
 
     @Nullable
