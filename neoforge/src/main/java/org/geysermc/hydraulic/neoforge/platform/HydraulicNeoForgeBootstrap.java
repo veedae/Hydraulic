@@ -14,6 +14,8 @@ import org.geysermc.hydraulic.entity.EntityRendererRegistryInfo;
 import org.geysermc.hydraulic.entity.ModelLayerRegistryInfo;
 import org.geysermc.hydraulic.neoforge.entity.RegisterLayerDefinitions;
 import org.geysermc.hydraulic.neoforge.entity.RegisterRenderers;
+import org.geysermc.hydraulic.neoforge.particle.RegisterParticleProviders;
+import org.geysermc.hydraulic.particle.ParticleProviderRegistryInfo;
 import org.geysermc.hydraulic.platform.HydraulicBootstrap;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.jetbrains.annotations.NotNull;
@@ -152,6 +154,11 @@ public class HydraulicNeoForgeBootstrap implements HydraulicBootstrap {
     @Override
     public EntityRendererRegistryInfo entityRendererInfo() {
         return new EntityRendererRegistryInfo(RegisterRenderers.class, () -> RegisterRenderers.CAPTURE);
+    }
+
+    @Override
+    public ParticleProviderRegistryInfo particleProviderInfo() {
+        return new ParticleProviderRegistryInfo(RegisterParticleProviders.class, () -> RegisterParticleProviders.CAPTURE);
     }
 
     private static boolean ignoreMod(IModInfo mod) {
