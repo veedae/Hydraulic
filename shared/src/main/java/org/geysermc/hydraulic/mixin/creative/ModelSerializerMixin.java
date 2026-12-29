@@ -1,9 +1,12 @@
 package org.geysermc.hydraulic.mixin.creative;
 
+import com.google.gson.JsonElement;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import org.geysermc.hydraulic.compat.TravelersBackpackModels;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import team.unnamed.creative.base.CubeFace;
 import team.unnamed.creative.model.ItemTransform;
@@ -12,6 +15,15 @@ import java.util.Map;
 
 @Mixin(targets = "team.unnamed.creative.serialize.minecraft.model.ModelSerializer", remap = false)
 public class ModelSerializerMixin {
+    @ModifyVariable(
+        method = "deserializeFromJson(Lcom/google/gson/JsonElement;Lnet/kyori/adventure/key/Key;Lteam/unnamed/creative/metadata/pack/PackFormat;)Lteam/unnamed/creative/model/Model;",
+        at = @At("HEAD"),
+        argsOnly = true
+    )
+    private JsonElement adaptModel(JsonElement model) {
+        return TravelersBackpackModels.adapt(model);
+    }
+
     @Redirect(
         method = "deserializeFromJson(Lcom/google/gson/JsonElement;Lnet/kyori/adventure/key/Key;Lteam/unnamed/creative/metadata/pack/PackFormat;)Lteam/unnamed/creative/model/Model;",
         at = @At(
