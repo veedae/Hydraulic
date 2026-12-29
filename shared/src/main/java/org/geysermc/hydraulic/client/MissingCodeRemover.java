@@ -8,7 +8,9 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.commons.Remapper;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -69,12 +71,20 @@ final class MissingCodeRemover extends ClassVisitor {
     }
 
     private final class Code extends MethodVisitor {
+        // The classes of the objects that are being created, whose constructors are yet to be called
+        private final Deque<String> creating = new ArrayDeque<>();
+
         private Code(MethodVisitor next) {
             super(API, next);
         }
 
         @Override
         public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean isInterface) {
+            boolean creates = name.equals("<init>") && owner.equals(this.creating.peek());
+            if (creates) {
+                this.creating.pop();
+            }
+
             if (MissingCodeRemover.this.isUsable(owner, name, Type.getMethodType(descriptor))) {
                 super.visitMethodInsn(opcode, owner, name, descriptor, isInterface);
                 return;
@@ -96,6 +106,12 @@ final class MissingCodeRemover extends ClassVisitor {
                 super.visitInsn(Opcodes.POP);
             }
             this.pushNothing(returned);
+
+            if (creates) {
+                // The other reference to the object, which can't be used without calling its constructor
+                super.visitInsn(Opcodes.POP);
+                super.visitInsn(Opcodes.ACONST_NULL);
+            }
         }
 
         @Override
@@ -135,6 +151,9 @@ final class MissingCodeRemover extends ClassVisitor {
         @Override
         public void visitTypeInsn(int opcode, String type) {
             if (!MissingCodeRemover.this.loader.isMissing(type)) {
+                if (opcode == Opcodes.NEW) {
+                    this.creating.push(type);
+                }
                 super.visitTypeInsn(opcode, type);
                 return;
             }
