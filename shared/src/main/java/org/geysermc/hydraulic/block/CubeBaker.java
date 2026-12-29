@@ -18,7 +18,7 @@ import java.util.Map;
 /**
  * Turns what renderers draw into the elements of a model.
  */
-final class CubeBaker {
+public final class CubeBaker {
     private static final float BLOCK_SIZE = 16;
     private static final float MIN_SCALE = 1.0E-4f;
     private static final float MIN_AREA = 1.0E-7f;
@@ -37,7 +37,7 @@ final class CubeBaker {
      * @return the element, or null if there is nothing to see
      */
     @Nullable
-    static Element bake(@NotNull DrawnCube cube, @NotNull String texture, int tintIndex) {
+    public static Element bake(@NotNull DrawnCube cube, @NotNull String texture, int tintIndex) {
         Matrix3f linear = cube.pose().get3x3(new Matrix3f());
         Vector3f scale = new Vector3f(column(linear, 0).length(), column(linear, 1).length(), column(linear, 2).length());
         if (Math.min(scale.x, Math.min(scale.y, scale.z)) < MIN_SCALE) {

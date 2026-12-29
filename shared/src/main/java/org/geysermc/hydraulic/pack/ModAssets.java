@@ -15,6 +15,7 @@ import team.unnamed.creative.model.Model;
 import team.unnamed.creative.texture.Texture;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -114,6 +115,16 @@ public final class ModAssets implements ModelStitcher.Provider {
     @Nullable
     public Model model(@NotNull Key key) {
         return this.models.get(key);
+    }
+
+    /**
+     * Gets all models.
+     *
+     * @return the models
+     */
+    @NotNull
+    public Collection<Model> models() {
+        return Collections.unmodifiableCollection(this.models.values());
     }
 
     /**

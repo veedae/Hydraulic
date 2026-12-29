@@ -27,6 +27,7 @@
     "creative.ItemSerializerMixin",
     "creative.MetadataSerializerMixin",
     "creative.MinecraftResourcePackReaderImplMixin",
+    "creative.ModelMixin",
     "creative.ModelSerializerMixin",
     "creative.VariantMixin",
     "geyser.AgeableEntityMixin",

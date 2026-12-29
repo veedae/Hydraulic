@@ -1,8 +1,12 @@
 package org.geysermc.hydraulic.mixin.creative;
 
 import com.google.gson.JsonElement;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import org.geysermc.hydraulic.block.obj.ExtendedModel;
+import org.geysermc.hydraulic.block.obj.ObjReference;
 import org.geysermc.hydraulic.compat.TravelersBackpackModels;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -10,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import team.unnamed.creative.base.CubeFace;
 import team.unnamed.creative.model.ItemTransform;
+import team.unnamed.creative.model.Model;
 
 import java.util.Map;
 
@@ -22,6 +27,18 @@ public class ModelSerializerMixin {
     )
     private JsonElement adaptModel(JsonElement model) {
         return TravelersBackpackModels.adapt(model);
+    }
+
+    /**
+     * Keeps where models that aren't made out of cubes get their shape from.
+     */
+    @ModifyReturnValue(
+        method = "deserializeFromJson(Lcom/google/gson/JsonElement;Lnet/kyori/adventure/key/Key;Lteam/unnamed/creative/metadata/pack/PackFormat;)Lteam/unnamed/creative/model/Model;",
+        at = @At("RETURN")
+    )
+    private Model keepObjReference(Model model, @Local(argsOnly = true) JsonElement json) {
+        ((ExtendedModel) model).hydraulic$setObj(ObjReference.of(json));
+        return model;
     }
 
     @Redirect(
