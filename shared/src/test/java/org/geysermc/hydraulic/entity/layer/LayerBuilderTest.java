@@ -75,6 +75,7 @@ class LayerBuilderTest {
         private static final int[][] SIZES = {{1, 3}, {2, 6}, {3, 9}};
         // Client code the layers don't need, which fails without a game running
         private static final KeyMapping KEY = new KeyMapping("key.test", 1, KeyMapping.Category.MISC);
+        private static final KeyHolder HOLDER = new KeyHolder(KEY);
 
         SpikeModel(ModelPart root) {
             super(root);
