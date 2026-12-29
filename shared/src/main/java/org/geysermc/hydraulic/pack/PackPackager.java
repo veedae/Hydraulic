@@ -31,6 +31,7 @@ public class PackPackager implements PackageHandler {
             return;
         }
 
+        PathShortener.shorten(path);
         PackageHandler.ZIP.pack(converter, path, outputPath, logger);
     }
 }
