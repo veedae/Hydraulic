@@ -6,6 +6,7 @@
   "mixins": [
     "minecraft.EntityInvoker",
     "minecraft.ServerCommonPacketListenerImplMixin",
+    "minecraft.ServerConfigurationPacketListenerImplMixin",
     "minecraft.ServerWatchdogMixin",
     "minecraft.SynchedEntityDataAccessor",
     "conduit.CallScannerMixin",
