@@ -14,7 +14,7 @@ public class EntityUtilsMixin {
 
     @Inject(method = "updateMountOffset", at = @At("RETURN"))
     private static void hydraulic$seatRider(Entity passenger, Entity mount, boolean rider, boolean riding, int index, int passengers, CallbackInfo ci) {
-        if (riding && (CustomEntityTypes.isCustom(passenger) || CustomEntityTypes.isCustom(mount))) {
+        if (riding && (CustomEntityTypes.isCustomEntity(passenger) || CustomEntityTypes.isCustomEntity(mount))) {
             RiderSeats.update(passenger, mount);
         }
     }
