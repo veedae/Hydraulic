@@ -9,14 +9,13 @@ import org.geysermc.conduit.Value;
 import org.geysermc.conduit.VirtualMachine;
 import org.geysermc.hydraulic.entity.animation.Values;
 import org.geysermc.hydraulic.entity.conduit.ResourceKey;
-import org.geysermc.hydraulic.entity.runtime.ValueEvaluator;
+import org.geysermc.hydraulic.util.RegistryUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.constant.MethodTypeDesc;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -83,14 +82,14 @@ final class EntityTypeResolver {
                 id = deferredId(value);
             }
             if (id == null) {
-                id = this.registeredId(value);
+                id = RegistryUtil.registeredId(BuiltInRegistries.ENTITY_TYPE, value);
             }
             if (id != null) {
                 return id;
             }
         }
 
-        return values.stream().map(EntityTypeResolver::namedId).filter(Objects::nonNull).findFirst().orElse(null);
+        return values.stream().map(value -> RegistryUtil.namedId(BuiltInRegistries.ENTITY_TYPE, value)).filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     /**
@@ -182,40 +181,6 @@ final class EntityTypeResolver {
         }
 
         return null;
-    }
-
-    // Every type is registered by the time mods are scanned, so it can be read from the field it's stored in
-    @Nullable
-    private Identifier registeredId(@NotNull Value value) {
-        // Don't create anything, as that could try to register the type again
-        if (Values.contains(value, inner -> inner instanceof Value.Constructed || inner instanceof Value.StaticCall)) {
-            return null;
-        }
-
-        try {
-            return new ValueEvaluator().evaluate(value, this) instanceof net.minecraft.world.entity.EntityType<?> live
-                    ? BuiltInRegistries.ENTITY_TYPE.getResourceKey(live).map(net.minecraft.resources.ResourceKey::identifier).orElse(null)
-                    : null;
-        } catch (RuntimeException | LinkageError e) {
-            return null;
-        }
-    }
-
-    // The helpers of some libraries only take the name, and add the namespace of the mod by themselves
-    @Nullable
-    private static Identifier namedId(@NotNull Value value) {
-        Set<String> names = new HashSet<>();
-        Values.find(value, inner -> {
-            if (inner instanceof Value.Literal(String name)) {
-                names.add(name);
-            }
-            return false;
-        });
-
-        List<Identifier> found = names.isEmpty() ? List.of() : BuiltInRegistries.ENTITY_TYPE.keySet().stream()
-                .filter(id -> !id.getNamespace().equals(Identifier.DEFAULT_NAMESPACE) && names.contains(id.getPath()))
-                .toList();
-        return found.size() == 1 ? found.getFirst() : null;
     }
 
     /**
