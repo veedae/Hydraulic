@@ -163,7 +163,7 @@ public class PackManager {
                     LOGGER.error("Failed to generate assets for mod {}", mod.id(), t);
                 }
 
-                this.allAssets.add(pack);
+                this.allAssets.replace(pack);
                 modPacks.get(mod.id()).add(pack);
             }
         }

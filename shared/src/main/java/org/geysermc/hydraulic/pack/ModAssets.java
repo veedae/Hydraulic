@@ -65,6 +65,19 @@ public final class ModAssets implements ModelStitcher.Provider {
     }
 
     /**
+     * Adds the assets of a pack, which replace ones that already exist.
+     *
+     * @param pack the pack
+     */
+    void replace(@NotNull ResourcePack pack) {
+        pack.blockStates().forEach(blockState -> this.blockStates.put(blockState.key(), blockState));
+        pack.items().forEach(item -> this.items.put(item.key(), item));
+        pack.equipment().forEach(equipment -> this.equipment.put(equipment.key(), equipment));
+        pack.models().forEach(model -> this.models.put(model.key(), model));
+        pack.textures().forEach(texture -> this.textures.put(texture.key(), texture));
+    }
+
+    /**
      * Gets a blockstate file.
      *
      * @param key the key of the block
