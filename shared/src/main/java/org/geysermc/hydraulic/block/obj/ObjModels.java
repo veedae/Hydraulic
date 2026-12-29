@@ -8,6 +8,7 @@ import org.geysermc.hydraulic.pack.AssetGenerator;
 import org.geysermc.hydraulic.pack.ModAssets;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.geysermc.hydraulic.renderer.DrawnCube;
+import org.geysermc.hydraulic.util.IOUtil;
 import org.geysermc.hydraulic.util.ImageUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -19,8 +20,8 @@ import team.unnamed.creative.model.Model;
 import team.unnamed.creative.model.ModelTexture;
 import team.unnamed.creative.model.ModelTextures;
 
+import java.io.BufferedReader;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -63,7 +64,7 @@ public final class ObjModels implements AssetGenerator {
 
     private static boolean addShape(ModInfo mod, ResourcePack pack, Path file, ObjReference obj, Key key, @Nullable Key parent) {
         try {
-            List<ObjFile.Face> faces = ObjFile.read(Files.readAllLines(file), obj.flipped(), name ->
+            List<ObjFile.Face> faces = ObjFile.read(readLines(file), obj.flipped(), name ->
                     readMaterials(mod, Objects.requireNonNullElseGet(obj.materials(), () -> ObjReference.relative(obj.file(), name))));
             pack.model(shape(faces).key(key).parent(parent).build());
             return true;
@@ -105,10 +106,16 @@ public final class ObjModels implements AssetGenerator {
     private static Map<String, ObjFile.Material> readMaterials(ModInfo mod, @Nullable Identifier location) {
         Path file = location == null ? null : file(mod, location);
         try {
-            return file == null ? Map.of() : ObjFile.readMaterials(Files.readAllLines(file));
+            return file == null ? Map.of() : ObjFile.readMaterials(readLines(file));
         } catch (IOException e) {
             LOGGER.error("Failed to read {}", location, e);
             return Map.of();
+        }
+    }
+
+    private static List<String> readLines(Path file) throws IOException {
+        try (BufferedReader reader = IOUtil.reader(file)) {
+            return reader.lines().toList();
         }
     }
 

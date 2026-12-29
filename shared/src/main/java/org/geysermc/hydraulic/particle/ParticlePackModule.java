@@ -16,6 +16,7 @@ import org.geysermc.hydraulic.pack.context.PackPreProcessContext;
 import org.geysermc.hydraulic.particle.client.ParticleFactories;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.geysermc.hydraulic.util.ConduitUtil;
+import org.geysermc.hydraulic.util.IOUtil;
 import org.geysermc.hydraulic.util.ImageUtil;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -27,7 +28,6 @@ import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.net.URLClassLoader;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -141,7 +141,7 @@ public class ParticlePackModule extends PackModule<ParticlePackModule> {
                 continue;
             }
 
-            try (Reader reader = Files.newBufferedReader(file)) {
+            try (Reader reader = IOUtil.reader(file)) {
                 JsonArray names = Constants.GSON.fromJson(reader, JsonObject.class).getAsJsonArray("textures");
                 List<Key> keys = new ArrayList<>();
                 for (JsonElement name : names == null ? new JsonArray() : names) {

@@ -8,6 +8,7 @@ import com.google.gson.JsonPrimitive;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.hydraulic.fabric.platform.HydraulicFabricBootstrap;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
+import org.geysermc.hydraulic.util.IOUtil;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
@@ -55,7 +56,7 @@ public class FabricUtil {
         if (fmjPath == null) return;
 
         final JsonObject fmj;
-        try (Reader reader = Files.newBufferedReader(fmjPath)) {
+        try (Reader reader = IOUtil.reader(fmjPath)) {
             fmj = Constants.GSON.fromJson(reader, JsonObject.class);
         } catch (IOException ignored) {
             return;

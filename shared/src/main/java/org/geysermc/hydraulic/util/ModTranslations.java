@@ -75,7 +75,7 @@ public final class ModTranslations {
                     for (Path namespace : namespaces) {
                         Path file = namespace.resolve("lang").resolve(locale + ".json");
                         if (Files.isRegularFile(file)) {
-                            read(file, translations);
+                            read(mod, file, translations);
                         }
                     }
                 } catch (IOException | RuntimeException e) {
@@ -86,15 +86,21 @@ public final class ModTranslations {
         return translations;
     }
 
-    private static void read(@NotNull Path file, @NotNull Map<String, String> translations) throws IOException {
-        try (Reader reader = Files.newBufferedReader(file)) {
+    private static void read(@NotNull ModInfo mod, @NotNull Path file, @NotNull Map<String, String> translations) {
+        try (Reader reader = IOUtil.reader(file)) {
             JsonObject language = Constants.GSON.fromJson(reader, JsonObject.class);
+            if (language == null) {
+                return; // The file is empty
+            }
+
             language.asMap().forEach((key, translation) -> {
                 // NeoForge allows formatted text as well
                 if (translation.isJsonPrimitive()) {
                     translations.put(key, translation.getAsString());
                 }
             });
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("Could not read the translations in {} of mod {}", file, mod.id(), e);
         }
     }
 }
