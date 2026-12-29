@@ -21,6 +21,7 @@ import java.util.function.Predicate;
 public final class RendererReader {
     private static final String CONSTRUCTOR = "<init>";
     private static final String SUBMIT_MODEL = "submitModel";
+    private static final String SUBMIT_MODEL_PART = "submitModelPart";
     private static final String MODEL = "model";
     private static final String WITH_PATH = "withPath";
     private static final String GET_PATH = "getPath";
@@ -31,8 +32,9 @@ public final class RendererReader {
     private static final String ITEM_DISPLAY_CONTEXT = "net/minecraft/world/item/ItemDisplayContext";
     private static final String IDENTIFIER = "net/minecraft/resources/Identifier";
     private static final String MODEL_LAYER_LOCATION = "net/minecraft/client/model/geom/ModelLayerLocation";
-    // Where submitModel takes what it draws the model with
+    // Where submitModel and submitModelPart take what they draw the model with
     private static final int TEXTURE_ARGUMENT = 3;
+    private static final int PART_TEXTURE_ARGUMENT = 2;
     private static final int MAX_DEPTH = 4;
 
     private final VirtualMachine vm;
@@ -58,11 +60,13 @@ public final class RendererReader {
                 : VanillaModels.get().inlineSuperCall(constructor, CONSTRUCTOR);
 
         Summary submit = this.method(rendererClass, VanillaModels.SUBMIT);
-        Value.InstanceCall submitted = submit == null ? null : submitted(submit);
+        Value.InstanceCall submitted = submit == null ? null : submitted(submit, SUBMIT_MODEL, TEXTURE_ARGUMENT);
+        Value.InstanceCall part = submit == null || submitted != null ? null : submitted(submit, SUBMIT_MODEL_PART, PART_TEXTURE_ARGUMENT);
         Value model = submitted != null ? submitted.args().getFirst() : constructor == null ? null : constructor.assigned(new Value.This(), MODEL);
 
         Summary getTexture = this.method(rendererClass, VanillaModels.GET_TEXTURE_LOCATION);
-        Value texture = getTexture != null ? getTexture.returned() : submitted != null ? submitted.args().get(TEXTURE_ARGUMENT) : null;
+        Value texture = getTexture != null ? getTexture.returned() : submitted != null ? submitted.args().get(TEXTURE_ARGUMENT)
+                : part != null ? part.args().get(PART_TEXTURE_ARGUMENT) : null;
 
         boolean living = this.isLiving(rendererClass);
         List<PoseStep> pose = living ? this.livingPose(rendererClass) : submitted == null ? null : PoseStep.read(before(submit, submitted::equals), _ -> null);
@@ -150,9 +154,9 @@ public final class RendererReader {
 
     // Renderers can draw more than the entity itself, like the patch that keeps water out of a boat, but that comes later
     @Nullable
-    private static Value.InstanceCall submitted(@NotNull Summary submit) {
+    private static Value.InstanceCall submitted(@NotNull Summary submit, @NotNull String method, int textureArgument) {
         for (Summary.Invocation invocation : submit.invocations()) {
-            if (invocation.call() instanceof Value.InstanceCall call && call.methodName().equals(SUBMIT_MODEL) && call.args().size() > TEXTURE_ARGUMENT) {
+            if (invocation.call() instanceof Value.InstanceCall call && call.methodName().equals(method) && call.args().size() > textureArgument) {
                 return call;
             }
         }

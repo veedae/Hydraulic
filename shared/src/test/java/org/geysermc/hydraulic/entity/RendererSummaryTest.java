@@ -1,11 +1,13 @@
 package org.geysermc.hydraulic.entity;
 
+import org.geysermc.conduit.Summary;
 import org.geysermc.conduit.Value;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class RendererSummaryTest {
     private static final Value IS_BABY = new Value.InstanceField(new Value.Parameter(0), "example/State", "isBaby");
@@ -36,6 +38,15 @@ class RendererSummaryTest {
     void keepsOtherConditions() {
         Value either = new Value.Conditional(new Value.Unknown("something else"), BABY, ADULT);
         assertEquals(List.of(either), drawing(either).modelSources(false));
+    }
+
+    @Test
+    void findsTheItemTheEntityIsAskedFor() {
+        Value stack = new Value.InstanceCall("example/Entity", "carried", new Value.Parameter(0), List.of());
+        Value update = new Value.InstanceCall("net/minecraft/client/renderer/item/ItemModelResolver", "updateForNonLiving", new Value.This(), List.of(new Value.Parameter(1), stack));
+        Summary extract = new Summary(null, List.of(), List.of(new Summary.Invocation(null, update)));
+        assertEquals(stack, new RendererSummary("example/Renderer", null, extract, null, null, null, null, false, null).shownItem());
+        assertNull(drawing(ADULT).shownItem());
     }
 
     private static RendererSummary drawing(Value model) {
