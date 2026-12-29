@@ -55,6 +55,7 @@ public final class StateProperties implements AnimationCompiler.StateResolver {
     private final Summary extract;
     private final int reserved;
     private final RenderStateDefaults defaults;
+    private final boolean living;
     private final Map<String, Value> copies = new LinkedHashMap<>();
     private final Map<Value, StateProperty> properties = new LinkedHashMap<>();
     private final Set<String> names = new HashSet<>();
@@ -68,7 +69,7 @@ public final class StateProperties implements AnimationCompiler.StateResolver {
      * @param reserved how many properties the entity already uses for other things
      */
     public StateProperties(@NotNull String namespace, @Nullable Summary extract, int reserved) {
-        this(namespace, extract, reserved, RenderStateDefaults.vanilla());
+        this(namespace, extract, reserved, RenderStateDefaults.vanilla(), true);
     }
 
     /**
@@ -78,12 +79,14 @@ public final class StateProperties implements AnimationCompiler.StateResolver {
      * @param extract the summary of the renderer's {@code extractRenderState}, or null if there is none
      * @param reserved how many properties the entity already uses for other things
      * @param defaults the values render state fields hold while the entity is idle
+     * @param living whether the entity is a living entity
      */
-    public StateProperties(@NotNull String namespace, @Nullable Summary extract, int reserved, @NotNull RenderStateDefaults defaults) {
+    public StateProperties(@NotNull String namespace, @Nullable Summary extract, int reserved, @NotNull RenderStateDefaults defaults, boolean living) {
         this.namespace = namespace;
         this.extract = extract;
         this.reserved = reserved;
         this.defaults = defaults;
+        this.living = living;
 
         // State objects such as an AnimationState are copied into the render state rather than assigned.
         for (Summary.Invocation invocation : extract == null ? List.<Summary.Invocation>of() : extract.invocations()) {
@@ -96,7 +99,7 @@ public final class StateProperties implements AnimationCompiler.StateResolver {
 
     @Override
     public String resolve(@NotNull String field) {
-        return RenderStateQueries.query(field);
+        return RenderStateQueries.query(field, this.living);
     }
 
     @Override

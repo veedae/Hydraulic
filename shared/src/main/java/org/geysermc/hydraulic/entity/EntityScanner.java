@@ -47,6 +47,7 @@ import java.util.function.Consumer;
  */
 public final class EntityScanner {
     private static final String DEFAULT_LAYER = "main";
+    private static final Summary NOTHING = new Summary(null, List.of(), List.of());
     private static final String ANIMATION_STATE = "net/minecraft/world/entity/AnimationState";
     private static final String IS_CLIENT_SIDE = "isClientSide";
     private static final Set<String> STATE_CALLS = Set.of("start", "startIfStopped", "animateWhen", "stop", "fastForward");
@@ -191,8 +192,11 @@ public final class EntityScanner {
 
                 Summary extract = renderer.summary() == null ? null : renderer.summary().extract();
                 int reserved = renderer.textures().size() > 1 ? 1 : 0;
-                CompiledAnimation animation = binding == null ? null : this.animation(vm, id, binding, model, extract, reserved, defaults);
-                entities.add(new CustomEntity(id, model, renderer.textures(), binding, animation, this.texture(id, renderer, extract),
+                RendererPose pose = renderer.summary() == null || renderer.summary().pose() == null
+                        ? new RendererPose(model, Map.of())
+                        : RendererPose.of(id, model, renderer.summary().pose(), renderer.summary().living(), 0);
+                CompiledAnimation animation = this.animation(vm, renderer, binding, model, pose, reserved, defaults);
+                entities.add(new CustomEntity(id, pose.model(), renderer.textures(), binding, animation, this.texture(id, renderer, extract),
                         animation == null || renderer.entityClass() == null ? List.of() : clientCalls(vm, renderer.entityClass()))
                 );
             } catch (RuntimeException | LinkageError e) {
@@ -310,32 +314,36 @@ public final class EntityScanner {
     }
 
     @Nullable
-    private CompiledAnimation animation(@NotNull VirtualMachine vm, @NotNull Identifier id, @NotNull ModelBinding binding,
-                                        @NotNull JavaEntityModel model, @Nullable Summary extract, int reserved,
+    private CompiledAnimation animation(@NotNull VirtualMachine vm, @NotNull Renderer renderer, @Nullable ModelBinding binding,
+                                        @NotNull JavaEntityModel model, @NotNull RendererPose pose, int reserved,
                                         @NotNull RenderStateDefaults defaults) {
-        Summary constructor = vm.summarize(binding.modelClass(), "<init>", null);
-        Summary setupAnim = vm.summarize(binding.modelClass(), "setupAnim", null);
-        if (constructor == null || setupAnim == null) {
+        Identifier id = renderer.id();
+        Summary constructor = binding == null ? null : vm.summarize(binding.modelClass(), "<init>", null);
+        Summary setupAnim = binding == null ? null : vm.summarize(binding.modelClass(), "setupAnim", null);
+        if (binding != null && (constructor == null || setupAnim == null)) {
             constructor = VanillaModels.get().constructor(binding.modelClass());
             setupAnim = VanillaModels.get().setupAnim(binding.modelClass());
         }
 
         if (constructor == null || setupAnim == null) {
-            this.logger.debug("Could not summarise the model {} draws {} with", binding.modelClass(), id);
-            return null;
+            this.logger.debug("Could not summarise the model {} draws {} with", binding, id);
+            constructor = NOTHING;
+            setupAnim = NOTHING;
+        } else {
+            constructor = VanillaModels.get().inlineSuperCall(constructor, "<init>");
+            setupAnim = VanillaModels.get().inlineSuperCall(setupAnim, "setupAnim");
         }
-
-        constructor = VanillaModels.get().inlineSuperCall(constructor, "<init>");
-        setupAnim = VanillaModels.get().inlineSuperCall(setupAnim, "setupAnim");
 
         String name = "animation." + id.getNamespace() + "." + id.getPath().replace('/', '.') + ".setup";
         BoneMap bones = BoneMap.of(constructor, model);
-        StateProperties state = new StateProperties(id.getNamespace(), extract, reserved, defaults);
-        CompiledAnimation animation = AnimationCompiler.compile(name, setupAnim, bones, model.scale(), state, this.logger);
+        Summary extract = renderer.summary() == null ? null : renderer.summary().extract();
+        boolean living = renderer.summary() == null || renderer.summary().living();
+        StateProperties state = new StateProperties(id.getNamespace(), extract, reserved, defaults, living);
+        CompiledAnimation animation = AnimationCompiler.compile(name, setupAnim, bones, model.scale(), pose.channels(), state, this.logger);
         if (animation != null && state.overLimit(animation.properties())) {
             this.logger.debug("{} needs {} properties, more than an entity may have, so some parts are left still", id, animation.properties().size());
             state.restrict(animation.properties());
-            animation = AnimationCompiler.compile(name, setupAnim, bones, model.scale(), state, this.logger);
+            animation = AnimationCompiler.compile(name, setupAnim, bones, model.scale(), pose.channels(), state, this.logger);
         }
 
         return animation;

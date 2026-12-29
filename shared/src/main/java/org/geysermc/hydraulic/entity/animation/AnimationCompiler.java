@@ -36,14 +36,15 @@ public final class AnimationCompiler {
      * @param setupAnim the summary of the model's {@code setupAnim}
      * @param bones the model's bones
      * @param scale how much the model's mesh is scaled when baked
+     * @param pose how the bones the model is attached to are transformed, as the model's own code doesn't know them
      * @param state resolves fields of the render state {@code setupAnim} is given
      * @param logger the logger to report parts that could not be compiled to
      * @return the animation, or null if nothing it does could be compiled
      */
     @Nullable
     public static CompiledAnimation compile(@NotNull String name, @NotNull Summary setupAnim, @NotNull BoneMap bones, float scale,
-                                            @NotNull StateResolver state, @NotNull Logger logger) {
-        Map<String, Map<Channel.Kind, Value[]>> channels = new LinkedHashMap<>();
+                                            @NotNull Map<String, Map<Channel.Kind, Value[]>> pose, @NotNull StateResolver state, @NotNull Logger logger) {
+        Map<String, Map<Channel.Kind, Value[]>> channels = new LinkedHashMap<>(pose);
         Map<String, Value> visibility = new LinkedHashMap<>();
 
         for (Summary.Assignment assignment : setupAnim.assignments()) {

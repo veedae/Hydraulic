@@ -20,9 +20,12 @@ import java.util.Set;
  * @param model the model it draws its entity with, or null if it isn't known
  * @param texture the location of the texture it draws its entity with, or null if it isn't known
  * @param itemScale how large it draws an item, where one is the size of a snowball, or null if it doesn't draw one
+ * @param living whether it draws a living entity
+ * @param pose the transforms it applies before drawing the model, or null if they aren't known
  */
 record RendererSummary(@NotNull String rendererClass, @Nullable Summary constructor, @Nullable Summary extract, @Nullable Summary submit,
-                       @Nullable Value model, @Nullable Value texture, @Nullable Float itemScale) {
+                       @Nullable Value model, @Nullable Value texture, @Nullable Float itemScale,
+                       boolean living, @Nullable List<PoseStep> pose) {
     // What every renderer draws, whatever the entity looks like
     private static final Set<String> SHARED = Set.of("submitLeash", "submitNameTag");
     private static final Value COLLECTOR = new Value.Parameter(2);

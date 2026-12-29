@@ -31,14 +31,22 @@ public final class RenderStateQueries {
         Map.entry("displayFireAnimation", "query.is_on_fire")
     );
 
+    // Only living entities turn their head separately
+    private static final Map<String, String> NOT_LIVING_QUERIES = Map.of(
+        "yRot", "query.body_y_rotation",
+        "xRot", "query.body_x_rotation"
+    );
+
     /**
      * Gets the Molang equivalent of a vanilla render state field.
      *
      * @param field the field
+     * @param living whether the entity is a living entity
      * @return the Molang, or null if the field isn't vanilla or has no equivalent
      */
     @Nullable
-    public static String query(@NotNull String field) {
-        return QUERIES.get(field);
+    public static String query(@NotNull String field, boolean living) {
+        String query = living ? null : NOT_LIVING_QUERIES.get(field);
+        return query == null ? QUERIES.get(field) : query;
     }
 }

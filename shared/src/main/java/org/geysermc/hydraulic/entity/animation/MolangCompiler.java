@@ -24,6 +24,24 @@ public final class MolangCompiler {
     private static final double EPSILON = 1e-6;
     private static final MathContext PRECISION = new MathContext(9);
 
+    // Tells the state's fields apart, but knows nothing else about them
+    private static final Inputs UNKNOWN = new Inputs() {
+        @Override
+        public String state(@NotNull String field) {
+            return field;
+        }
+
+        @Override
+        public Double rest(@NotNull Value receiver, @NotNull String field) {
+            return null;
+        }
+
+        @Override
+        public String property(@NotNull Value value) {
+            return null;
+        }
+    };
+
     private final Inputs inputs;
     private final String prefix;
     private final Map<Value, Integer> references = new IdentityHashMap<>();
@@ -67,6 +85,18 @@ public final class MolangCompiler {
     public String compile(@NotNull Value value) {
         Molang molang = this.molang(value);
         return molang == null ? null : molang.text();
+    }
+
+    /**
+     * Works out an expression that is always the same.
+     *
+     * @param value the expression
+     * @return its value, or null if it isn't constant
+     */
+    @Nullable
+    public static Double constant(@NotNull Value value) {
+        Molang molang = new MolangCompiler(UNKNOWN, "").molang(value);
+        return molang == null ? null : molang.constant();
     }
 
     /**

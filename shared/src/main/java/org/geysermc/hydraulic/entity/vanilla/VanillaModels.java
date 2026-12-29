@@ -36,6 +36,7 @@ public final class VanillaModels {
     public static final String GET_TEXTURE_LOCATION = "getTextureLocation";
     public static final String EXTRACT_RENDER_STATE = "extractRenderState";
     public static final String SUBMIT = "submit";
+    private static final String LIVING_RENDERER = "net/minecraft/client/renderer/entity/LivingEntityRenderer";
     private static final String CONSTRUCTOR = "<init>";
     private static final String MODELS = "net/minecraft/client/model/";
     private static final String GEOMETRY = MODELS + "geom/";
@@ -262,12 +263,27 @@ public final class VanillaModels {
     }
 
     /**
+     * Checks whether a class is a renderer of vanilla's that draws living entities.
+     *
+     * @param rendererClass the internal name of the class
+     * @return whether it is
+     */
+    public boolean isLivingRenderer(@NotNull String rendererClass) {
+        String owner = rendererClass.replace('.', '/');
+        while (this.isRenderer(owner) && !owner.equals(LIVING_RENDERER)) {
+            owner = this.renderers.getAsJsonObject(owner).get(SUPERCLASS).getAsString();
+        }
+
+        return owner.equals(LIVING_RENDERER);
+    }
+
+    /**
      * Inlines the call a mod's class makes to the vanilla class it extends, such as {@code super(root)} or
      * {@code super.setupAnim(state)}, which can't be followed without the client jar.
      *
      * @param summary the summary of a method of the mod's model or renderer
      * @param method the name of the method summarized, such as {@code <init>} or {@code setupAnim}
-     * @return the summary with the vanilla call's effects applied before its own
+     * @return the summary with the vanilla call replaced by its effects
      */
     @NotNull
     public Summary inlineSuperCall(@NotNull Summary summary, @NotNull String method) {
@@ -303,16 +319,15 @@ public final class VanillaModels {
                 );
             }
 
-            List<Summary.Invocation> invocations = new ArrayList<>();
-            for (Summary.Invocation inherited : parent.invocations()) {
-                // A constructor's this(...) call is already folded into its assignments
-                if (inherited.call() instanceof Value.InstanceCall(String _, String called, Value.This _, List<Value> _) && called.equals(CONSTRUCTOR)) {
-                    continue;
-                }
-                invocations.add(inherited);
-            }
+            // A constructor's this(...) call is already folded into its assignments
+            List<Summary.Invocation> inherited = parent.invocations().stream()
+                    .filter(other -> !(other.call() instanceof Value.InstanceCall(String _, String called, Value.This _, List<Value> _) && called.equals(CONSTRUCTOR)))
+                    .toList();
 
-            summary.invocations().stream().filter(other -> other != invocation).forEach(invocations::add);
+            List<Summary.Invocation> invocations = new ArrayList<>(summary.invocations());
+            int call = invocations.indexOf(invocation);
+            invocations.remove(call);
+            invocations.addAll(call, inherited);
             return new Summary(summary.returned(), assignments, invocations);
         }
 
