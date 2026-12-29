@@ -379,14 +379,18 @@ public final class BlockModelConverter {
      * @return the identifier of the geometry
      */
     private String addGeometry(Key key, List<Element> elements, Map<ItemTransform.Type, ItemTransform> display) {
-        // PackConverter only uses the end of the path, so put the whole name there to keep models in different folders apart
-        String name = GeoUtil.geometryName(key);
-        Model geometry = Model.model().key(Key.key(name)).elements(elements).display(display).build();
+        String baseName = GeoUtil.geometryName(key);
+        String name = baseName;
         // Models with the same shape can still need different slots, e.g. if only one of them is tinted
-        for (int i = 2; !this.geometries.computeIfAbsent(name, k -> geometry).elements().equals(elements); i++) {
-            name = GeoUtil.geometryName(key) + "_" + i;
+        for (int i = 2; !this.geometries.computeIfAbsent(name, k -> geometry(k, elements, display)).elements().equals(elements); i++) {
+            name = baseName + "_" + i;
         }
         return "geometry." + name;
+    }
+
+    private static Model geometry(String name, List<Element> elements, Map<ItemTransform.Type, ItemTransform> display) {
+        // PackConverter only uses the end of the path, so put the whole name there to keep models in different folders apart
+        return Model.model().key(Key.key(name)).elements(elements).display(display).build();
     }
 
     private String addLeavesCulling(Key key, List<Element> elements) {
