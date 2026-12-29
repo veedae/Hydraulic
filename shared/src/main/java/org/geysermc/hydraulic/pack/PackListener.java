@@ -18,9 +18,7 @@ import org.geysermc.hydraulic.util.PackUtil;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -73,7 +71,7 @@ public class PackListener {
 
     private void loadResourcePacks(GeyserDefineResourcePacksEvent event) {
         // Go over all mods and load the pack or mark them for conversion
-        Map<String, Pair<ModInfo, Path>> packsToLoad = new HashMap<>();
+        Map<String, Pair<ModInfo, Path>> packsToLoad = new LinkedHashMap<>();
         for (ModInfo mod : this.hydraulic.mods()) {
             if (this.manager.shouldIgnoreMod(mod)) {
                 continue;
@@ -92,7 +90,7 @@ public class PackListener {
             } else {
                 // We don't need to convert the pack, just register it
                 LOGGER.info("Registering already converted pack for mod {}", mod.id());
-                event.register(ResourcePack.create(PackCodec.path(packPath)), PriorityOption.NORMAL);
+                register(event, mod, packPath);
             }
         }
 
@@ -104,24 +102,36 @@ public class PackListener {
 
         long start = System.currentTimeMillis();
 
-        List<CompletableFuture<Void>> futures = new ArrayList<>();
-        for (var entry : packsToLoad.entrySet()) {
-            futures.add(CompletableFuture.runAsync(() -> {
-                LOGGER.info("Converting pack for mod {}", entry.getKey());
-                try {
-                    if (this.manager.createPack(entry.getValue().getLeft(), entry.getValue().getRight())) {
-                        event.register(ResourcePack.create(PackCodec.path(entry.getValue().getRight())), PriorityOption.NORMAL);
-                    }
-                } catch (Throwable t) {
-                    LOGGER.error("Failed to convert pack for mod {}", entry.getKey(), t);
-                }
-            }, THREAD_POOL));
-        }
+        Map<String, CompletableFuture<Boolean>> conversions = new LinkedHashMap<>();
+        packsToLoad.forEach((id, pack) -> conversions.put(id, CompletableFuture.supplyAsync(() -> this.convert(pack.getLeft(), pack.getRight()), THREAD_POOL)));
 
-        // Wait for all futures to complete
-        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+        // Geyser's list of packs isn't made for several threads, so they are registered on this one
+        conversions.forEach((id, conversion) -> {
+            if (conversion.join()) {
+                register(event, packsToLoad.get(id).getLeft(), packsToLoad.get(id).getRight());
+            }
+        });
 
         LOGGER.info("Converted {} packs for mods in {}", packsToLoad.size(), FormatUtil.humanReadableFormat(System.currentTimeMillis() - start));
+    }
+
+    private boolean convert(ModInfo mod, Path packPath) {
+        LOGGER.info("Converting pack for mod {}", mod.id());
+        try {
+            return this.manager.createPack(mod, packPath);
+        } catch (Throwable t) {
+            LOGGER.error("Failed to convert pack for mod {}", mod.id(), t);
+            return false;
+        }
+    }
+
+    private static void register(GeyserDefineResourcePacksEvent event, ModInfo mod, Path packPath) {
+        try {
+            event.register(ResourcePack.create(PackCodec.path(packPath)), PriorityOption.NORMAL);
+        } catch (RuntimeException e) {
+            // One pack Geyser refuses shouldn't cost the other mods theirs
+            LOGGER.error("Failed to register the pack of mod {}", mod.id(), e);
+        }
     }
 
     /**
