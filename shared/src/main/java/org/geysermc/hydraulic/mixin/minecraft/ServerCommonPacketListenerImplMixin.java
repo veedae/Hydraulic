@@ -4,6 +4,7 @@ import io.netty.channel.ChannelFutureListener;
 import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
@@ -18,6 +19,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.inventory.InventoryMenu;
 import org.geysermc.geyser.api.GeyserApi;
+import org.geysermc.hydraulic.entity.VanillaLookalikes;
 import org.geysermc.hydraulic.entity.runtime.SyncedValues;
 import org.geysermc.hydraulic.menu.BedrockMenu;
 import org.geysermc.hydraulic.particle.ModdedParticles;
@@ -81,7 +83,8 @@ public abstract class ServerCommonPacketListenerImplMixin {
     )
     private Packet<?> hydraulic$forBedrock(Packet<?> packet) {
         if (!(packet instanceof ClientboundSoundPacket || packet instanceof ClientboundSoundEntityPacket || packet instanceof ClientboundContainerSetContentPacket
-                || packet instanceof ClientboundSetEntityDataPacket || packet instanceof ClientboundBundlePacket) || !this.hydraulic$isBedrock()) {
+                || packet instanceof ClientboundAddEntityPacket || packet instanceof ClientboundSetEntityDataPacket
+                || packet instanceof ClientboundBundlePacket) || !this.hydraulic$isBedrock()) {
             return packet;
         }
 
@@ -98,6 +101,11 @@ public abstract class ServerCommonPacketListenerImplMixin {
             }
 
             return new ClientboundBundlePacket(packets);
+        }
+
+        if (packet instanceof ClientboundAddEntityPacket added) {
+            Entity entity = this.hydraulic$entity(added.getId());
+            return entity == null ? added : VanillaLookalikes.disguise(added, entity);
         }
 
         if (packet instanceof ClientboundSetEntityDataPacket data) {
