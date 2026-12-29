@@ -1,5 +1,7 @@
 package org.geysermc.hydraulic.entity;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.util.List;
 
 /**
@@ -35,9 +37,10 @@ public record JavaEntityModel(String namespace, String path, String layer, int t
      * @param xRot the rotation around x, in radians
      * @param yRot the rotation around y, in radians
      * @param zRot the rotation around z, in radians
+     * @param scale how much the part and its children are scaled
      */
-    public record Pose(float x, float y, float z, float xRot, float yRot, float zRot) {
-        public static final Pose ZERO = new Pose(0, 0, 0, 0, 0, 0);
+    public record Pose(float x, float y, float z, float xRot, float yRot, float zRot, float scale) {
+        public static final Pose ZERO = new Pose(0, 0, 0, 0, 0, 0, 1);
     }
 
     /**
@@ -55,5 +58,15 @@ public record JavaEntityModel(String namespace, String path, String layer, int t
      * @param mirror whether the cube's texture is mirrored
      */
     public record Cube(int texOffsU, int texOffsV, float x, float y, float z, float width, float height, float depth, float inflate, boolean mirror) {
+        /**
+         * Grows the cube.
+         *
+         * @param amount how much more it grows on each side
+         * @return the grown cube
+         */
+        @NotNull
+        public Cube inflated(float amount) {
+            return new Cube(this.texOffsU, this.texOffsV, this.x, this.y, this.z, this.width, this.height, this.depth, this.inflate + amount, this.mirror);
+        }
     }
 }

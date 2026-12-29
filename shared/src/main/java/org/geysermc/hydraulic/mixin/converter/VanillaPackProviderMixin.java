@@ -18,6 +18,7 @@ public class VanillaPackProviderMixin {
     private static final List<String> KEPT_PATHS = List.of(
             "/assets/minecraft/items/", // Used for items that look like vanilla ones
             "/assets/minecraft/equipment/", // Used for armor that looks like vanilla armor
+            "/assets/minecraft/textures/entity/", // Used for entities that look like vanilla ones
             "/assets/minecraft/textures/block/", // Used to check if blocks are transparent or animated
             "/assets/minecraft/textures/item/", // Used for icons
             "/assets/minecraft/textures/colormap/" // Used to resolve item tints

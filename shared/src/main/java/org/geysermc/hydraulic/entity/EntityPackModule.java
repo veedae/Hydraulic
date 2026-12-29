@@ -3,6 +3,7 @@ package org.geysermc.hydraulic.entity;
 import com.google.auto.service.AutoService;
 import net.kyori.adventure.key.Key;
 import net.minecraft.resources.Identifier;
+import org.apache.commons.lang3.StringUtils;
 import org.geysermc.conduit.ConduitContext;
 import org.geysermc.geyser.api.entity.custom.CustomEntityDefinition;
 import org.geysermc.geyser.api.entity.property.type.GeyserFloatEntityProperty;
@@ -16,7 +17,7 @@ import org.geysermc.hydraulic.entity.geckolib.GeckoLibEntities;
 import org.geysermc.hydraulic.entity.runtime.PropertySync;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
-import org.geysermc.hydraulic.pack.TexturePackModule;
+import org.geysermc.hydraulic.util.ImageUtil;
 import org.geysermc.hydraulic.pack.context.PackEventContext;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.pack.context.PackPreProcessContext;
@@ -35,7 +36,9 @@ import org.geysermc.pack.converter.pipeline.AssetConverters;
 import org.geysermc.pack.converter.pipeline.ConverterPipeline;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import team.unnamed.creative.texture.Texture;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URLClassLoader;
@@ -45,14 +48,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @AutoService(PackModule.class)
-public class EntityPackModule extends TexturePackModule<EntityPackModule> {
+public class EntityPackModule extends PackModule<EntityPackModule> {
     private static final String DEFAULT_TEXTURE = "default";
     private static final String VARIANT_ARRAY = "Array.variants";
     private static final String SETUP_ANIMATION = "setup";
@@ -79,9 +80,7 @@ public class EntityPackModule extends TexturePackModule<EntityPackModule> {
             return;
         }
 
-        Set<Path> textureSources = new LinkedHashSet<>(context.mod().origin());
-        textureSources.addAll(context.hydraulic().modJars());
-        EntityScanner scanner = new EntityScanner(conduit, context.logger(), textureSources);
+        EntityScanner scanner = new EntityScanner(conduit, context.logger(), context.allAssets().textures());
         List<CustomEntity> entities;
         // Closing releases the extracted nested jars
         try (URLClassLoader loader = conduit.classLoader()) {
@@ -234,15 +233,22 @@ public class EntityPackModule extends TexturePackModule<EntityPackModule> {
         return org.geysermc.geyser.api.util.Identifier.of(namespace, "variant");
     }
 
-    // Matches where the texture converter writes the texture, without the extension Bedrock leaves off
+    // Gets where a texture is on Bedrock, without the extension it leaves off
     private static String bedrockTexture(PackPostProcessContext<EntityPackModule> context, String texture) {
         Key key = Key.key(texture);
-        String path = key.value();
-        path = path.startsWith(TEXTURES_DIRECTORY) ? path.substring(TEXTURES_DIRECTORY.length()) : path;
-        path = path.endsWith(PNG) ? path.substring(0, path.length() - PNG.length()) : path;
+        String path = StringUtils.removeEnd(StringUtils.removeStart(key.value(), TEXTURES_DIRECTORY), PNG);
+        key = Key.key(key.namespace(), path);
 
-        String output = getOutputFromModel(context, Key.key(key.namespace(), path));
-        return output.endsWith(PNG) ? output.substring(0, output.length() - PNG.length()) : output;
+        Texture vanilla = context.allAssets().textureOwner(key) == null ? context.allAssets().texture(key) : null;
+        BufferedImage image = vanilla == null ? null : ImageUtil.read(vanilla.data());
+        if (image == null) {
+            return context.allAssets().bedrockPath(key);
+        }
+
+        // Bedrock's own version of a vanilla texture can be laid out differently, so Java's comes with the pack
+        String copy = TEXTURES_DIRECTORY + "entity/" + context.mod().namespace() + "/" + Key.MINECRAFT_NAMESPACE + "/" + StringUtils.removeStart(path, "entity/");
+        context.bedrockResourcePack().addExtraFile(ImageUtil.toPng(image), copy + PNG);
+        return copy;
     }
 
     private static String textureKey(int variant) {

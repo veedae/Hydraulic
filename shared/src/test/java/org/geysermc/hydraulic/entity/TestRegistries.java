@@ -19,7 +19,7 @@ final class TestRegistries {
         @Intercept.Capture
         public static CaptureChannel<ModelLayerRegistration> CAPTURE;
 
-        public static void registerModelLayer(ModelLayerLocation location, Supplier<Trace> definition) {
+        public static void registerModelLayer(ModelLayerLocation location, Value definition) {
             CAPTURE.emit(new ModelLayerRegistration(location, definition));
         }
     }

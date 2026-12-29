@@ -16,22 +16,11 @@ conduit {
         "net.minecraft.resources.Identifier",
         "net.minecraft.resources.ResourceKey",
         "net.minecraft.client.model.geom.ModelLayerLocation",
-        "net.minecraft.client.model.geom.builders.LayerDefinition",
-        "net.minecraft.client.model.geom.builders.MaterialDefinition",
-        "net.minecraft.client.model.geom.builders.MeshDefinition",
-        "net.minecraft.client.model.geom.builders.PartDefinition",
-        "net.minecraft.client.model.geom.builders.CubeListBuilder",
-        "net.minecraft.client.model.geom.builders.CubeDefinition",
-        "net.minecraft.client.model.geom.PartPose",
-        "net.minecraft.client.model.geom.builders.CubeDeformation",
-        "net.minecraft.client.model.geom.builders.UVPair",
         "net.minecraft.client.renderer.entity.EntityRendererProvider",
         "net.minecraft.client.renderer.entity.LivingEntityRenderer",
         "net.minecraft.world.entity.EntityType",
         "net.minecraft.world.entity.EntityType\$Builder",
-        "net.minecraft.world.entity.EntityType\$EntityFactory",
-        "org.joml.Vector3f",
-        "org.joml.Vector3fc"
+        "net.minecraft.world.entity.EntityType\$EntityFactory"
     )
 }
 

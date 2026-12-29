@@ -1,20 +1,17 @@
 package org.geysermc.hydraulic.entity;
 
+import net.minecraft.resources.Identifier;
 import org.geysermc.conduit.Value;
 import org.jetbrains.annotations.NotNull;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.jar.JarEntry;
-import java.util.jar.JarFile;
+import java.util.function.BinaryOperator;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /**
  * Finds the textures a texture location built at runtime can resolve to, such as
@@ -22,9 +19,12 @@ import java.util.stream.Stream;
  * textures mods ship.
  */
 final class TextureTemplates {
-    private static final String ASSETS = "assets/";
+    private static final String ENTITY_TEXTURES = "textures/entity/";
     private static final String UNKNOWN = "[^/]*";
+    private static final Pattern SPECIAL = Pattern.compile("[^a-zA-Z0-9_/:-]");
     private static final int LIMIT = 64;
+    private static final String WITH_PATH = "withPath";
+    private static final String GET_PATH = "getPath";
     private static final Set<String> FACTORIES = Set.of("fromNamespaceAndPath", "tryBuild", "<init>");
     private static final Set<String> PARSERS = Set.of("parse", "tryParse", "withDefaultNamespace");
 
@@ -32,11 +32,11 @@ final class TextureTemplates {
      * Lists the textures a texture location can resolve to.
      *
      * @param texture the texture location, as summarized
-     * @param assets the assets to match against, from {@link #assets(Collection)}
+     * @param textures the textures to match against, as {@code namespace:path}
      * @return every matching texture, as {@code namespace:path}, sorted
      */
     @NotNull
-    static List<String> expand(@NotNull Value texture, @NotNull List<String> assets) {
+    static List<String> expand(@NotNull Value texture, @NotNull Collection<String> textures) {
         List<Pattern> patterns = new ArrayList<>();
         for (String template : identifiers(texture)) {
             patterns.add(Pattern.compile(template));
@@ -47,10 +47,10 @@ final class TextureTemplates {
         }
 
         Set<String> found = new TreeSet<>();
-        for (String asset : assets) {
+        for (String candidate : textures) {
             for (Pattern pattern : patterns) {
-                if (pattern.matcher(asset).matches()) {
-                    found.add(asset);
+                if (pattern.matcher(candidate).matches()) {
+                    found.add(candidate);
                 }
             }
         }
@@ -59,89 +59,92 @@ final class TextureTemplates {
     }
 
     /**
-     * Lists the assets in some jars and folders.
+     * Lists the textures an entity is likely drawn with, going by their names, for when its renderer doesn't tell.
      *
-     * @param sources the jars and folders
-     * @return every asset, as {@code namespace:path}
+     * @param entity the entity type
+     * @param textures the textures to pick from, as {@code namespace:path}
+     * @return the textures in the entity folder of its mod that mention every word in its name, best match first
      */
     @NotNull
-    static List<String> assets(@NotNull Collection<Path> sources) {
-        List<String> assets = new ArrayList<>();
-        for (Path source : sources) {
-            try {
-                if (Files.isRegularFile(source)) {
-                    try (JarFile jar = new JarFile(source.toFile())) {
-                        jar.stream().map(JarEntry::getName).forEach(name -> asset(name, assets));
-                    }
-                } else if (Files.isDirectory(source)) {
-                    try (Stream<Path> files = Files.walk(source)) {
-                        files.filter(Files::isRegularFile).forEach(file -> asset(source.relativize(file).toString().replace('\\', '/'), assets));
-                    }
-                }
-            } catch (IOException ignored) {
-            }
-        }
-
-        return assets;
+    static List<String> named(@NotNull Identifier entity, @NotNull Collection<String> textures) {
+        String folder = entity.getNamespace() + ":" + ENTITY_TEXTURES;
+        List<String> words = List.of(entity.getPath().split("[/_]"));
+        return textures.stream()
+                .filter(texture -> texture.startsWith(folder) && words.stream().allMatch(texture.substring(folder.length())::contains))
+                .sorted(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()))
+                .toList();
     }
 
     @NotNull
     private static List<String> identifiers(@NotNull Value value) {
         return switch (value) {
-            case Value.Conditional(Value _, Value then, Value otherwise) -> union(identifiers(then), identifiers(otherwise));
-            case Value.Multiple(List<Value> values) -> values.stream().flatMap(each -> identifiers(each).stream()).toList();
+            case Value.Conditional(Value _, Value then, Value otherwise) -> identifiers(List.of(then, otherwise));
+            case Value.Multiple(List<Value> values) -> identifiers(values);
             case Value.StaticCall(String _, String name, List<Value> args) -> identifier(name, args);
             case Value.Constructed(String _, List<Value> args) -> identifier("<init>", args);
+            case Value.InstanceCall(String _, String name, Value receiver, List<Value> args) when name.equals(WITH_PATH) ->
+                    combine(identifiers(receiver), strings(args.getFirst()), (identifier, path) -> namespace(identifier) + ":" + path);
+            // Such as looking up a variant in a map
+            case Value.InstanceCall(String _, String _, Value receiver, List<Value> args) -> union(identifiers(receiver), identifiers(args));
+            case Value.InstanceField(Value receiver, String _, String _) -> identifiers(receiver);
             default -> List.of();
         };
     }
 
     @NotNull
+    private static List<String> identifiers(@NotNull List<Value> values) {
+        return values.stream().flatMap(each -> identifiers(each).stream()).distinct().toList();
+    }
+
+    @NotNull
     private static List<String> identifier(@NotNull String factory, @NotNull List<Value> args) {
         if (FACTORIES.contains(factory) && args.size() == 2) {
-            List<String> out = new ArrayList<>();
-            for (String namespace : strings(args.get(0))) {
-                for (String path : strings(args.get(1))) {
-                    out.add(namespace + ":" + path);
-                }
-            }
-
-            return out;
+            return combine(strings(args.get(0)), strings(args.get(1)), (namespace, path) -> namespace + ":" + path);
         }
+
         if (PARSERS.contains(factory) && args.size() == 1) {
             return strings(args.getFirst()).stream()
                 .map(template -> template.contains(":") ? template : "minecraft:" + template)
                 .toList();
         }
 
-        return List.of();
+        return identifiers(args);
     }
 
-    // Templates are regular expressions: literal text quoted, anything unknown a single path segment.
+    @NotNull
+    private static String namespace(@NotNull String identifier) {
+        return identifier.substring(0, identifier.indexOf(':'));
+    }
+
+    @NotNull
+    private static String path(@NotNull String identifier) {
+        return identifier.substring(identifier.indexOf(':') + 1);
+    }
+
+    // Templates are regular expressions: literal text escaped, anything unknown a single path segment.
     @NotNull
     private static List<String> strings(@NotNull Value value) {
         return switch (value) {
-            case Value.Literal(String text) -> List.of(Pattern.quote(text));
+            case Value.Literal(String text) -> List.of(SPECIAL.matcher(text).replaceAll("\\\\$0"));
             case Value.Conditional(Value _, Value then, Value otherwise) -> union(strings(then), strings(otherwise));
             case Value.Operation(Value.Operator operator, List<Value> parts) when operator == Value.Operator.CONCAT -> {
                 List<String> joined = List.of("");
                 for (Value part : parts) {
-                    List<String> next = new ArrayList<>();
-                    for (String head : joined) {
-                        for (String tail : strings(part)) {
-                            if (next.size() < LIMIT) {
-                                next.add(head + tail);
-                            }
-                        }
-                    }
-                    joined = next;
+                    joined = combine(joined, strings(part), String::concat);
                 }
 
                 yield joined;
             }
 
+            case Value.InstanceCall(String _, String name, Value receiver, List<Value> _) when name.equals(GET_PATH) && !identifiers(receiver).isEmpty() ->
+                    identifiers(receiver).stream().map(TextureTemplates::path).toList();
             default -> List.of(UNKNOWN);
         };
+    }
+
+    @NotNull
+    private static List<String> combine(@NotNull List<String> first, @NotNull List<String> second, @NotNull BinaryOperator<String> combiner) {
+        return first.stream().flatMap(a -> second.stream().map(b -> combiner.apply(a, b))).limit(LIMIT).toList();
     }
 
     @NotNull
@@ -149,16 +152,5 @@ final class TextureTemplates {
         List<String> out = new ArrayList<>(a);
         b.stream().filter(each -> !out.contains(each)).forEach(out::add);
         return out;
-    }
-
-    private static void asset(@NotNull String name, @NotNull List<String> out) {
-        if (!name.startsWith(ASSETS)) {
-            return;
-        }
-
-        int slash = name.indexOf('/', ASSETS.length());
-        if (slash > 0) {
-            out.add(name.substring(ASSETS.length(), slash) + ":" + name.substring(slash + 1));
-        }
     }
 }
