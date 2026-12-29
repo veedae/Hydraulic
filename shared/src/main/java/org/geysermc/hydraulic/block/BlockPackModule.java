@@ -104,7 +104,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
      */
     @Nullable
     private BlockRenderers renderers(@NotNull PackPreProcessContext<BlockPackModule> context) {
-        if (context.mod().origin().isEmpty() || context.registryValues(BuiltInRegistries.BLOCK).stream().noneMatch(EntityBlock.class::isInstance)) {
+        if (context.mod().origin().isEmpty() || context.registryValues(BuiltInRegistries.BLOCK).stream().noneMatch(block -> block instanceof EntityBlock || block instanceof LiquidBlock)) {
             return null;
         }
 

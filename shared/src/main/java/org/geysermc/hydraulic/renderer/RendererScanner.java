@@ -12,6 +12,7 @@ import org.jetbrains.annotations.NotNull;
 import org.objectweb.asm.Type;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -22,11 +23,14 @@ public final class RendererScanner {
     private static final String CONSTRUCTOR = "<init>";
     private static final String ENTITY_TYPE_BUILDER = "net/minecraft/world/entity/EntityType$Builder";
     private static final String BUILD = "build";
+    private static final String REGISTER = "register";
+    private static final String FLUID_MODEL = "net/minecraft/client/renderer/block/FluidModel$Unbaked";
     private static final String LAYER_LOCATION = "net/minecraft/client/model/geom/ModelLayerLocation";
 
     private final String provider;
     private final List<ModelLayerRegistration> layers = new ArrayList<>();
     private final List<Renderer> renderers = new ArrayList<>();
+    private final List<FluidModel> fluidModels = new ArrayList<>();
     private final List<EntityTypeBuild> entityTypes = new ArrayList<>();
 
     /**
@@ -38,7 +42,12 @@ public final class RendererScanner {
     public RendererScanner(@NotNull ConduitContext conduit, @NotNull String provider) {
         this.provider = provider;
         new CallScanner(conduit.classLoader(), (owner, name, descriptor) ->
-                isLayer(name, descriptor) || this.isRenderer(name, descriptor) || isEntityType(owner, name), call -> {
+                isLayer(name, descriptor) || this.isRenderer(name, descriptor) || isFluidModel(name, descriptor) || isEntityType(owner, name), call -> {
+            if (isFluidModel(call.name(), call.descriptor())) {
+                this.fluidModels.add(fluidModel(call.descriptor(), call.args()));
+                return;
+            }
+
             // What the method is called on comes before its parameters
             Value first = call.args().get(call.args().size() - 2);
             Value second = call.args().getLast();
@@ -64,6 +73,19 @@ public final class RendererScanner {
 
     private boolean isRenderer(String name, String descriptor) {
         return descriptor.endsWith(";L" + this.provider + ";)V") && registers(name, descriptor);
+    }
+
+    // Fluids are registered along with their flowing variant, or one by one
+    private static boolean isFluidModel(String name, String descriptor) {
+        return name.startsWith(REGISTER) && descriptor.contains("L" + FLUID_MODEL + ";") && Type.getReturnType(descriptor) == Type.VOID_TYPE
+                && Type.getArgumentCount(descriptor) > 1;
+    }
+
+    private static FluidModel fluidModel(String descriptor, List<Value> args) {
+        Type[] types = Type.getArgumentTypes(descriptor);
+        List<Value> fluids = new ArrayList<>(args.subList(args.size() - types.length, args.size()));
+        Value model = fluids.remove(Arrays.asList(types).indexOf(Type.getObjectType(FLUID_MODEL)));
+        return new FluidModel(fluids, model);
     }
 
     private static boolean isEntityType(String owner, String name) {
@@ -95,6 +117,16 @@ public final class RendererScanner {
     }
 
     /**
+     * Gets the models of fluids that are registered.
+     *
+     * @return the registrations, in order
+     */
+    @NotNull
+    public List<FluidModel> fluidModels() {
+        return this.fluidModels;
+    }
+
+    /**
      * Gets the entity types that are built.
      *
      * @return the entity types, in order
@@ -102,6 +134,15 @@ public final class RendererScanner {
     @NotNull
     public List<EntityTypeBuild> entityTypes() {
         return this.entityTypes;
+    }
+
+    /**
+     * A model of a fluid that is registered.
+     *
+     * @param registeredWith everything it is registered with, which includes the fluids
+     * @param model the {@code FluidModel.Unbaked}
+     */
+    public record FluidModel(@NotNull List<Value> registeredWith, @NotNull Value model) {
     }
 
     /**

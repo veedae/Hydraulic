@@ -5,17 +5,22 @@ import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.model.geom.LayerDefinitions;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.phys.Vec3;
 import org.geysermc.hydraulic.renderer.BlockDrawer;
 import org.geysermc.hydraulic.renderer.DrawnCube;
+import org.geysermc.hydraulic.renderer.FluidTextures;
+import org.geysermc.hydraulic.util.HydraulicKey;
+import org.geysermc.hydraulic.util.ImageUtil;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
@@ -48,6 +53,15 @@ public final class ClientBlockDrawer implements BlockDrawer {
     @Override
     public boolean hasRenderer(@NotNull BlockEntityType<?> type) {
         return this.renderers.containsKey(type);
+    }
+
+    @Override
+    @NotNull
+    public FluidTextures fluid(@NotNull Object model) {
+        FluidModel.Unbaked fluid = (FluidModel.Unbaked) model;
+        // All blocks of a fluid usually have the same tint, so any can be used to get it
+        int tint = fluid.tintSource() == null ? ImageUtil.UNTINTED : fluid.tintSource().color(Blocks.WATER.defaultBlockState()) & ImageUtil.UNTINTED;
+        return new FluidTextures(HydraulicKey.of(fluid.stillMaterial().sprite()), HydraulicKey.of(fluid.flowingMaterial().sprite()), tint);
     }
 
     @Override

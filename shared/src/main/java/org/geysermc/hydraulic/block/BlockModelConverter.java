@@ -19,6 +19,7 @@ import org.geysermc.hydraulic.pack.PackLogListener;
 import org.geysermc.hydraulic.pack.context.PackPreProcessContext;
 import org.geysermc.hydraulic.renderer.BlockRenderers;
 import org.geysermc.hydraulic.renderer.DrawnCube;
+import org.geysermc.hydraulic.renderer.FluidTextures;
 import org.geysermc.hydraulic.util.GeoUtil;
 import org.geysermc.hydraulic.util.HydraulicKey;
 import org.geysermc.hydraulic.util.ImageUtil;
@@ -408,25 +409,41 @@ public final class BlockModelConverter {
     }
 
     /**
-     * Fluids have no block model, so use the shared geometry for the fluid height. Their
-     * textures are registered client side, so guess them from the particle texture.
+     * Fluids have no block model, so use the shared geometry for the fluid height.
      */
     private BlockVisual fluid(BlockState state, List<Part> parts) {
-        ModelTexture particle = parts.isEmpty() ? null : parts.getFirst().model().texture(BlockModel.PARTICLE);
-        if (particle == null || particle.key() == null) {
+        FluidTextures textures = fluidTextures(state.getBlock(), parts);
+        if (textures == null) {
             return single(state.getBlock(), Part.MISSING);
         }
 
-        Key still = particle.key();
-        Key flow = Key.key(still.namespace(), still.value().replaceFirst("_still$", "_flow"));
-        if (this.context.allAssets().texture(flow) == null && this.context.allAssets().texture(still) != null) {
-            flow = still;
-        }
-        BlockTexture stillTexture = new BlockTexture(this.atlas.add(still), null, true, true, false);
-        BlockTexture flowTexture = new BlockTexture(this.atlas.add(flow), null, true, true, false);
+        BlockTexture stillTexture = new BlockTexture(this.atlas.add(textures.still(), textures.tint()), null, true, true, false);
+        BlockTexture flowTexture = new BlockTexture(this.atlas.add(textures.flowing(), textures.tint()), null, true, true, false);
 
         BlockGeometry geometry = new BlockGeometry(GeoUtil.fluidGeometry(state.getValue(LiquidBlock.LEVEL)), CullingRules.FLUID);
-        return new BlockVisual(geometry, 0, 0, ImmutableMap.of(DEFAULT_MATERIAL, flowTexture, "up", stillTexture, "down", stillTexture), transparency(still));
+        return new BlockVisual(geometry, 0, 0, ImmutableMap.of(DEFAULT_MATERIAL, flowTexture, "up", stillTexture, "down", stillTexture), transparency(textures.still()));
+    }
+
+    /**
+     * Gets the textures of a fluid. These are only set in the code of the client, but its model usually has
+     * the still one for the particles.
+     */
+    @Nullable
+    private FluidTextures fluidTextures(Block block, List<Part> parts) {
+        FluidTextures registered = this.renderers == null ? null : this.renderers.fluid(block.defaultBlockState().getFluidState().getType());
+        if (registered != null) {
+            return registered;
+        }
+
+        ModelTexture particle = parts.isEmpty() ? null : parts.getFirst().model().texture(BlockModel.PARTICLE);
+        Key still = particle == null ? null : particle.key();
+        if (still == null) {
+            return null;
+        }
+
+        Key flowing = Key.key(still.namespace(), still.value().replaceFirst("_still$", "_flow"));
+        boolean missing = this.context.allAssets().texture(flowing) == null && this.context.allAssets().texture(still) != null;
+        return new FluidTextures(still, missing ? still : flowing, ImageUtil.UNTINTED);
     }
 
     /**

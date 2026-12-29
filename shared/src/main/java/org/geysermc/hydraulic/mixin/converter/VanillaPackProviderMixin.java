@@ -28,6 +28,7 @@ public class VanillaPackProviderMixin {
             "/assets/minecraft/textures/colormap/", // Used to resolve item tints
             "/net/minecraft/client/particle/", // Used to run the particles of mods
             "/net/minecraft/client/animation/", // The rest is used to run what draws the blocks of mods
+            "/net/minecraft/client/color/",
             "/net/minecraft/client/model/",
             "/net/minecraft/client/renderer/",
             "/net/minecraft/client/resources/model/",
