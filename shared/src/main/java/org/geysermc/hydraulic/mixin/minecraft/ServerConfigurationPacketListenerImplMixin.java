@@ -1,17 +1,22 @@
 package org.geysermc.hydraulic.mixin.minecraft;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.network.ConfigurationTask;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 import org.geysermc.geyser.api.GeyserApi;
+import org.geysermc.hydraulic.network.BedrockBuffer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 @Mixin(ServerConfigurationPacketListenerImpl.class)
 public abstract class ServerConfigurationPacketListenerImplMixin {
@@ -35,6 +40,21 @@ public abstract class ServerConfigurationPacketListenerImplMixin {
         } else {
             original.call(task, sender);
         }
+    }
+
+    @ModifyExpressionValue(
+            method = "handleConfigurationFinished",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/RegistryFriendlyByteBuf;decorator")
+    )
+    private Function<ByteBuf, RegistryFriendlyByteBuf> hydraulic$markBuffers(Function<ByteBuf, RegistryFriendlyByteBuf> decorator) {
+        if (!this.hydraulic$isBedrock()) {
+            return decorator;
+        }
+
+        return decorator.andThen(buffer -> {
+            ((BedrockBuffer) buffer).hydraulic$markBedrock();
+            return buffer;
+        });
     }
 
     @Unique
