@@ -26,6 +26,9 @@ public class PackPackager implements PackageHandler {
         } catch (IOException ignored) {
         }
 
+        // The mod's last version can have left a pack here, which would be used if there's nothing to replace it
+        Files.deleteIfExists(outputPath);
+
         // Ignore empty packs
         if (!notEmptyPack) {
             return;

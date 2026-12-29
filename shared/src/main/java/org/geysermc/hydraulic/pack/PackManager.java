@@ -237,6 +237,7 @@ public class PackManager {
             converter.pack();
         } catch (IOException ex) {
             LOGGER.error("Failed to export pack for mod {}", mod.id(), ex);
+            return false;
         }
 
         return Files.exists(packPath);
