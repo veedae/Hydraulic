@@ -76,11 +76,30 @@ public final class RendererReader {
             pose.replaceAll(step -> step.map(value -> this.resolve(value, rendererClass, fields, 0)));
         }
 
+        Summary created = constructor;
         Summary extract = this.method(rendererClass, VanillaModels.EXTRACT_RENDER_STATE);
+        extract = extract == null || created == null ? extract : Values.map(extract, value -> answerNullCheck(value, created));
         return new RendererSummary(rendererClass, constructor, extract, submit,
                 this.resolve(model, rendererClass, constructor, 0), this.resolve(texture, rendererClass, constructor, 0),
                 submit == null || submitted != null ? null : this.itemScale(submit, extract, rendererClass, constructor),
                 living, pose);
+    }
+
+    // Renderers can leave some fields empty, such as the model of babies, which decides what is drawn
+    @NotNull
+    private static Value answerNullCheck(@NotNull Value value, @NotNull Summary constructor) {
+        if (!(value instanceof Value.Operation(Value.Operator operator, List<Value> operands))
+                || operator != Value.Operator.EQUAL && operator != Value.Operator.NOT_EQUAL
+                || !(operands.getFirst() instanceof Value.InstanceField(Value.This renderer, String _, String field)) || !isNull(operands.getLast())) {
+            return value;
+        }
+
+        Value assigned = constructor.assigned(renderer, field);
+        return assigned == null ? value : Value.literal(isNull(assigned) == (operator == Value.Operator.EQUAL));
+    }
+
+    private static boolean isNull(@NotNull Value value) {
+        return value instanceof Value.Literal(Object literal) && literal == null;
     }
 
     private boolean isLiving(@NotNull String rendererClass) {
