@@ -15,7 +15,6 @@ import org.geysermc.hydraulic.entity.animation.ModelBinding;
 import org.geysermc.hydraulic.entity.animation.RenderStateDefaults;
 import org.geysermc.hydraulic.entity.animation.StateProperties;
 import org.geysermc.hydraulic.entity.animation.Values;
-import org.geysermc.hydraulic.entity.conduit.EntityFactory;
 import org.geysermc.hydraulic.entity.conduit.EntityRendererRegistration;
 import org.geysermc.hydraulic.entity.conduit.EntityRenderers;
 import org.geysermc.hydraulic.entity.conduit.EntityTypeBuilder;
@@ -119,7 +118,7 @@ public final class EntityScanner {
         Map<Identifier, String> types = new HashMap<>();
         vm.intercept(EntityTypeBuilder.class);
         vm.capture(EntityTypeBuilder.CAPTURE, build -> {
-            String entityClass = build.builder() == null ? null : implementation(build.builder().factory());
+            String entityClass = EntityTypeResolver.entityClass(build.builder());
             Identifier id = EntityTypeResolver.identifier(build.key());
             if (entityClass != null && id != null) {
                 types.putIfAbsent(id, entityClass);
@@ -374,11 +373,6 @@ public final class EntityScanner {
     private static boolean isClientSide(@NotNull Value value) {
         return value instanceof Value.InstanceCall(String _, String callName, Value _, List<Value> args) && callName.equals(IS_CLIENT_SIDE) && args.isEmpty()
             || value instanceof Value.InstanceField(Value _, String _, String fieldName) && fieldName.equals(IS_CLIENT_SIDE);
-    }
-
-    @Nullable
-    private static String implementation(@Nullable EntityFactory factory) {
-        return factory == null ? null : factory.implementation();
     }
 
     @NotNull
