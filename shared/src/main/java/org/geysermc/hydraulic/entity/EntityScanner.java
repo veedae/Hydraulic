@@ -19,6 +19,7 @@ import org.geysermc.hydraulic.entity.animation.ModelBinding;
 import org.geysermc.hydraulic.entity.animation.RenderStateDefaults;
 import org.geysermc.hydraulic.entity.animation.StateProperties;
 import org.geysermc.hydraulic.entity.animation.Values;
+import org.geysermc.hydraulic.entity.animation.VanillaWalk;
 import org.geysermc.hydraulic.entity.conduit.EntityTypeBuild;
 import org.geysermc.hydraulic.entity.conduit.LivingEntityRenderer;
 import org.geysermc.hydraulic.entity.conduit.ModelLayerLocation;
@@ -362,6 +363,10 @@ public final class EntityScanner {
             this.logger.debug("{} needs {} properties, more than an entity may have, so some parts are left still", id, animation.properties().size());
             state.restrict(animation.properties());
             animation = AnimationCompiler.compile(name, setupAnim, bones, model.scale(), pose.channels(), state, this.logger);
+        }
+
+        if (animation == null && living) {
+            animation = AnimationCompiler.compile(name, VanillaWalk.setupAnim(model), bones, model.scale(), Map.of(), state, this.logger);
         }
 
         return animation;
