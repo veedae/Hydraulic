@@ -34,16 +34,12 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 /**
  * Makes the particles of mods visible on Bedrock.
  */
 @AutoService(PackModule.class)
 public class ParticlePackModule extends PackModule<ParticlePackModule> {
-    private static final String CLASS = ".class";
-
     // The textures of every type of particle that can be shown, by mod id
     private final Map<String, Map<Identifier, List<Key>>> particles = new HashMap<>();
     private ParticleFactories factories;
@@ -68,7 +64,7 @@ public class ParticlePackModule extends PackModule<ParticlePackModule> {
         }
 
         if (this.factories == null) {
-            this.factories = new ParticleFactories(vanillaClasses(context.hydraulic().getPackManager().getVanillaPath())::get);
+            this.factories = new ParticleFactories(context.hydraulic().getPackManager().vanillaClasses()::get);
         }
 
         textures.keySet().removeIf(type -> !this.register(type, providers.get(type), textures.get(type).size(), context.logger()));
@@ -155,18 +151,5 @@ public class ParticlePackModule extends PackModule<ParticlePackModule> {
             }
         }
         return textures;
-    }
-
-    // Particles of mods often extend one of vanilla's, which a server doesn't have
-    private static Map<String, byte[]> vanillaClasses(@NotNull Path vanillaPack) {
-        Map<String, byte[]> classes = new HashMap<>();
-        try (ZipFile zip = new ZipFile(vanillaPack.toFile())) {
-            for (ZipEntry entry : zip.stream().filter(entry -> entry.getName().endsWith(CLASS)).toList()) {
-                classes.put(entry.getName().substring(0, entry.getName().length() - CLASS.length()), zip.getInputStream(entry).readAllBytes());
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-        return classes;
     }
 }

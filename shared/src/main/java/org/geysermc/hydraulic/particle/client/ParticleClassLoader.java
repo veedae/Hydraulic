@@ -1,18 +1,15 @@
 package org.geysermc.hydraulic.particle.client;
 
 import net.minecraft.world.level.Level;
+import org.geysermc.hydraulic.client.AccessOpener;
 import org.geysermc.hydraulic.client.ClientClassLoader;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.FieldVisitor;
-import org.objectweb.asm.MethodVisitor;
-import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.Executable;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.function.Function;
@@ -82,20 +79,7 @@ final class ParticleClassLoader extends ClientClassLoader {
 
     @Override
     protected boolean hasMember(@NotNull String owner, @NotNull String name, @NotNull String descriptor) {
-        Class<?> replacement = REPLACEMENTS.get(owner);
-        if (!descriptor.startsWith("(")) {
-            return Arrays.stream(replacement.getFields())
-                    .anyMatch(field -> field.getName().equals(name) && Type.getDescriptor(field.getType()).equals(descriptor));
-        }
-
-        Stream<? extends Executable> members = Arrays.stream(name.equals("<init>") ? replacement.getConstructors() : replacement.getMethods());
-        return members.anyMatch(member -> (name.equals("<init>") || member.getName().equals(name)) && descriptor(member).equals(descriptor));
-    }
-
-    private static String descriptor(Executable member) {
-        return member instanceof java.lang.reflect.Method method
-                ? Type.getMethodDescriptor(method)
-                : Type.getConstructorDescriptor((java.lang.reflect.Constructor<?>) member);
+        return declares(REPLACEMENTS.get(owner), name, descriptor);
     }
 
     @Override
@@ -105,12 +89,11 @@ final class ParticleClassLoader extends ClientClassLoader {
     }
 
     /**
-     * Makes vanilla classes public, as the mods that need them to be can't change them here, and lets Hydraulic use the
-     * particles.
+     * Lets Hydraulic use the particles.
      */
-    private static final class VanillaParticle extends ClassVisitor {
+    private static final class VanillaParticle extends AccessOpener {
         private VanillaParticle(ClassVisitor next) {
-            super(Opcodes.ASM9, next);
+            super(next);
         }
 
         @Override
@@ -118,25 +101,7 @@ final class ParticleClassLoader extends ClientClassLoader {
             if (name.equals(QUAD_PARTICLE)) {
                 interfaces = Stream.concat(Arrays.stream(interfaces), Stream.of(Type.getInternalName(ClientParticle.class))).toArray(String[]::new);
             }
-            super.visit(version, open(access), name, signature, superName, interfaces);
-        }
-
-        @Override
-        public FieldVisitor visitField(int access, String name, String descriptor, String signature, Object value) {
-            return super.visitField(open(access), name, descriptor, signature, value);
-        }
-
-        @Override
-        public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
-            if (name.equals("<init>")) {
-                access &= ~Opcodes.ACC_PRIVATE;
-            }
-            return super.visitMethod(open(access), name, descriptor, signature, exceptions);
-        }
-
-        // Private methods stay so, as those of other classes with the same name would replace them otherwise
-        private static int open(int access) {
-            return (access & Opcodes.ACC_PRIVATE) == 0 ? access & ~Opcodes.ACC_PROTECTED | Opcodes.ACC_PUBLIC : access;
+            super.visit(version, access, name, signature, superName, interfaces);
         }
     }
 }

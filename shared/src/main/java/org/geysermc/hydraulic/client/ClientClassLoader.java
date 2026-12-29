@@ -2,14 +2,17 @@ package org.geysermc.hydraulic.client;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Handle;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +24,8 @@ import java.util.Map;
 public abstract class ClientClassLoader extends ClassLoader {
     protected static final String CLIENT = "net/minecraft/client/";
     static final String OBJECT = "java/lang/Object";
+    // Marks what is only there for one side on Fabric. Nothing needs to be marked for the server
+    private static final String ENVIRONMENT = "net/fabricmc/api/Environment";
 
     // A development environment has these, but a server doesn't
     private static final List<String> CLIENT_PACKAGES = List.of(CLIENT, "com/mojang/blaze3d/", "com/mojang/renderpearl/");
@@ -67,6 +72,26 @@ public abstract class ClientClassLoader extends ClassLoader {
      */
     protected boolean hasMember(@NotNull String owner, @NotNull String name, @NotNull String descriptor) {
         return true;
+    }
+
+    /**
+     * Checks whether a class has a member that others can use.
+     *
+     * @param type the class
+     * @param name the name of the method or field
+     * @param descriptor its descriptor
+     * @return whether it does
+     */
+    protected static boolean declares(@NotNull Class<?> type, @NotNull String name, @NotNull String descriptor) {
+        if (!descriptor.startsWith("(")) {
+            return Arrays.stream(type.getFields())
+                    .anyMatch(field -> field.getName().equals(name) && Type.getDescriptor(field.getType()).equals(descriptor));
+        } else if (name.equals("<init>")) {
+            return Arrays.stream(type.getConstructors()).anyMatch(constructor -> Type.getConstructorDescriptor(constructor).equals(descriptor));
+        }
+
+        return Arrays.stream(type.getMethods())
+                .anyMatch(method -> method.getName().equals(name) && Type.getMethodDescriptor(method).equals(descriptor));
     }
 
     /**
@@ -161,6 +186,28 @@ public abstract class ClientClassLoader extends ClassLoader {
     protected static boolean mentions(byte @NotNull [] bytes, @NotNull String name) {
         // Names are kept as they are in a class file, so there is no need to parse it
         return new String(bytes, StandardCharsets.ISO_8859_1).contains(name);
+    }
+
+    /**
+     * Checks whether the platform refuses to load a class on a server, even if it doesn't use client code.
+     *
+     * @param bytes the class file
+     * @return whether it is only meant for the client
+     */
+    protected static boolean isClientOnly(byte @NotNull [] bytes) {
+        if (!mentions(bytes, ENVIRONMENT)) {
+            return false;
+        }
+
+        boolean[] clientOnly = new boolean[1];
+        new ClassReader(bytes).accept(new ClassVisitor(MissingCodeRemover.API) {
+            @Override
+            public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+                clientOnly[0] |= descriptor.contains(ENVIRONMENT);
+                return null;
+            }
+        }, ClassReader.SKIP_CODE);
+        return clientOnly[0];
     }
 
     private byte[] adapt(String name, byte[] bytes) {
