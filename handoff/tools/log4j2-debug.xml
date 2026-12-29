@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN">
+  <Appenders>
+    <Console name="Out" target="SYSTEM_OUT"><PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level]: %msg%n"/></Console>
+    <File name="File" fileName="logs/latest.log" append="false"><PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level]: %msg%n"/></File>
+    <File name="Debug" fileName="logs/hydraulic-debug.log" append="false"><PatternLayout pattern="%d{HH:mm:ss.SSS} [%level] (%c{1}) %msg%n"/></File>
+    <File name="All" fileName="logs/all-debug.log" append="false"><PatternLayout pattern="%d{HH:mm:ss.SSS} [%level] (%c) %msg%n"/></File>
+  </Appenders>
+  <Loggers>
+    <Logger name="org.geysermc.hydraulic" level="debug" additivity="true"><AppenderRef ref="Debug"/></Logger>
+    <Logger name="org.geysermc.hydraulic.pack" level="debug" additivity="true"/>
+    <Root level="debug"><AppenderRef ref="Out" level="info"/><AppenderRef ref="File" level="info"/><AppenderRef ref="All"/></Root>
+  </Loggers>
+</Configuration>

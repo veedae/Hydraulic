@@ -1,0 +1,13 @@
+modLoader="javafml"
+loaderVersion="*"
+license="none"
+[[mods]]
+modId="hydraulic_audit"
+version="1"
+displayName="audit"
+[[dependencies.hydraulic_audit]]
+modId="geyser_neoforge"
+type="required"
+versionRange="*"
+ordering="AFTER"
+side="BOTH"

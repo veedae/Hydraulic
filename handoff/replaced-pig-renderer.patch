@@ -1,0 +1,76 @@
+diff --git a/shared/src/test/java/org/geysermc/hydraulic/entity/EntityScannerTest.java b/shared/src/test/java/org/geysermc/hydraulic/entity/EntityScannerTest.java
+index df77854..83ba8f2 100644
+--- a/shared/src/test/java/org/geysermc/hydraulic/entity/EntityScannerTest.java
++++ b/shared/src/test/java/org/geysermc/hydraulic/entity/EntityScannerTest.java
+@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeAll;
+ import org.junit.jupiter.api.Test;
+ 
+ import java.util.Map;
++import java.util.Set;
+ 
+ import static org.junit.jupiter.api.Assertions.assertEquals;
+ import static org.junit.jupiter.api.Assertions.assertFalse;
+@@ -46,6 +47,11 @@ class EntityScannerTest {
+         assertEquals(1, golem.textures().size(), golem.textures()::toString);
+     }
+ 
++    @Test
++    void leavesVanillaEntitiesAlone() {
++        assertEquals(Set.of("critter", "golem"), entities.keySet());
++    }
++
+     @Test
+     void customRenderStateBecomesAPropertyComputedFromTheEntity() {
+         CustomEntity golem = entities.get("golem");
+diff --git a/test/src/main/java/org/geysermc/hydraulic/fabric/test/client/HydraulicTestModClient.java b/test/src/main/java/org/geysermc/hydraulic/fabric/test/client/HydraulicTestModClient.java
+index aa2917c..90fd868 100644
+--- a/test/src/main/java/org/geysermc/hydraulic/fabric/test/client/HydraulicTestModClient.java
++++ b/test/src/main/java/org/geysermc/hydraulic/fabric/test/client/HydraulicTestModClient.java
+@@ -3,6 +3,7 @@ package org.geysermc.hydraulic.fabric.test.client;
+ import net.fabricmc.api.ClientModInitializer;
+ import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+ import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
++import net.minecraft.world.entity.EntityTypes;
+ import org.geysermc.hydraulic.fabric.test.ModEntities;
+ 
+ public class HydraulicTestModClient implements ClientModInitializer {
+@@ -13,5 +14,6 @@ public class HydraulicTestModClient implements ClientModInitializer {
+ 
+         EntityRendererRegistry.register(ModEntities.CRITTER, context -> new CritterRenderer<>(context, CritterModel::new));
+         EntityRendererRegistry.register(ModEntities.GOLEM, GolemRenderer::new);
++        EntityRendererRegistry.register(EntityTypes.PIG, ReplacedPigRenderer::new);
+     }
+ }
+diff --git a/test/src/main/java/org/geysermc/hydraulic/fabric/test/client/ReplacedPigRenderer.java b/test/src/main/java/org/geysermc/hydraulic/fabric/test/client/ReplacedPigRenderer.java
+new file mode 100644
+index 0000000..abec5e8
+--- /dev/null
++++ b/test/src/main/java/org/geysermc/hydraulic/fabric/test/client/ReplacedPigRenderer.java
+@@ -0,0 +1,27 @@
++package org.geysermc.hydraulic.fabric.test.client;
++
++import net.minecraft.client.renderer.entity.EntityRendererProvider;
++import net.minecraft.client.renderer.entity.MobRenderer;
++import net.minecraft.resources.Identifier;
++import net.minecraft.world.entity.animal.pig.Pig;
++
++/**
++ * Replaces how an entity of vanilla looks.
++ */
++public class ReplacedPigRenderer extends MobRenderer<Pig, CritterRenderer.State, CritterModel> {
++    private static final Identifier TEXTURE = Identifier.withDefaultNamespace("textures/entity/pig/pig_temperate.png");
++
++    public ReplacedPigRenderer(EntityRendererProvider.Context context) {
++        super(context, new CritterModel(context.bakeLayer(CritterModel.LAYER)), 0.3F);
++    }
++
++    @Override
++    public CritterRenderer.State createRenderState() {
++        return new CritterRenderer.State();
++    }
++
++    @Override
++    public Identifier getTextureLocation(CritterRenderer.State state) {
++        return TEXTURE;
++    }
++}

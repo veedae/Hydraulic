@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"hydraulic-audit","version":"1","entrypoints":{"main":["audit.AuditFabric"]},"depends":{"geyser-fabric":"*"}}
