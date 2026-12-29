@@ -71,7 +71,7 @@ public final class CustomEntityTypes {
      * @param entity the entity
      * @return whether it does
      */
-    public static boolean isCustom(@NotNull Entity entity) {
+    public static boolean isCustomEntity(@NotNull Entity entity) {
         return DEFINITIONS.containsKey(entity.getJavaDefinition().type());
     }
 

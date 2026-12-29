@@ -16,6 +16,6 @@ public class AgeableEntityMixin {
 
     @ModifyExpressionValue(method = "setBaby", at = @At(value = "INVOKE", target = "Lorg/geysermc/geyser/entity/type/living/AgeableEntity;getBabySize()F", ordinal = 0))
     private float hydraulic$keepSize(float size) {
-        return CustomEntityTypes.isCustom((Entity) (Object) this) ? 1 : size;
+        return CustomEntityTypes.isCustomEntity((Entity) (Object) this) ? 1 : size;
     }
 }
