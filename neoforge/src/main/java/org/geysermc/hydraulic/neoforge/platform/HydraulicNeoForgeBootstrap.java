@@ -25,6 +25,7 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -44,7 +45,8 @@ public class HydraulicNeoForgeBootstrap implements HydraulicBootstrap {
             .stream()
             .filter(Predicate.not(HydraulicNeoForgeBootstrap::ignoreMod))
             .map(this::modInfo)
-            .collect(Collectors.toUnmodifiableMap(ModInfo::id, Function.identity()))
+            // Kept in order, as packs that change on every start would be downloaded again
+            .collect(Collectors.toMap(ModInfo::id, Function.identity(), (first, _) -> first, LinkedHashMap::new))
     );
 
     private ModInfo modInfo(IModInfo mod) {
