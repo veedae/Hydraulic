@@ -79,8 +79,8 @@ public final class BlockShapes {
     private static VoxelShape shape(BlockState state, ShapeGetter getter) {
         try {
             return getter.get(state, new SingletonBlockGetter(state), BlockPos.ZERO);
-        } catch (Exception e) {
-            return Shapes.block(); // Needs to be in an actual level, e.g. for a block entity
+        } catch (Exception | LinkageError | StackOverflowError e) {
+            return Shapes.block(); // Needs to be in an actual level, e.g. for a block entity, or on a client
         }
     }
 
