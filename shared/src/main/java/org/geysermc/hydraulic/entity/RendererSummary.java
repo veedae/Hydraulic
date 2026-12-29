@@ -30,6 +30,8 @@ record RendererSummary(@NotNull String rendererClass, @Nullable Summary construc
     private static final Set<String> SHARED = Set.of("submitLeash", "submitNameTag");
     private static final Value COLLECTOR = new Value.Parameter(2);
     private static final String IS_BABY = "isBaby";
+    // What renderers give the items and blocks to show to, along with where to put their model
+    private static final Set<String> RESOLVERS = Set.of("net/minecraft/client/renderer/item/ItemModelResolver", "net/minecraft/client/renderer/block/BlockModelResolver");
 
     /**
      * Gets everything the renderer's model may be created in, most likely first.
@@ -81,6 +83,21 @@ record RendererSummary(@NotNull String rendererClass, @Nullable Summary construc
                     operands.stream().map(operand -> answer(operand, baby)).anyMatch(Boolean.FALSE::equals) ? false : null;
             default -> null;
         };
+    }
+
+    /**
+     * Gets the item or block that the renderer asks the entity for to draw it.
+     *
+     * @return the stack or the state, reading the entity as {@link Value.Parameter} zero, or null if it doesn't draw any
+     */
+    @Nullable
+    Value shownItem() {
+        for (Summary.Invocation invocation : this.extract == null ? List.<Summary.Invocation>of() : this.extract.invocations()) {
+            if (invocation.call() instanceof Value.InstanceCall(String owner, String _, Value _, List<Value> args) && RESOLVERS.contains(owner) && args.size() > 1) {
+                return args.get(1);
+            }
+        }
+        return null;
     }
 
     /**
