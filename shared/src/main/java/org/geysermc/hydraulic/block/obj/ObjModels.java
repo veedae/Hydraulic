@@ -8,7 +8,6 @@ import org.geysermc.hydraulic.pack.AssetGenerator;
 import org.geysermc.hydraulic.pack.ModAssets;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.geysermc.hydraulic.renderer.DrawnCube;
-import org.geysermc.hydraulic.util.HydraulicKey;
 import org.geysermc.hydraulic.util.ImageUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -120,7 +119,17 @@ public final class ObjModels implements AssetGenerator {
 
     private static Key shapeKey(ObjReference obj, @Nullable Key parent) {
         String path = obj.file().getPath();
-        String name = path.endsWith(EXTENSION) ? path.substring(0, path.length() - EXTENSION.length()) : path;
-        return HydraulicKey.of(obj.file().withPath(name + (obj.flipped() ? "/flipped" : "") + (parent == null ? "" : "/" + parent.value())));
+        List<String> parts = new ArrayList<>();
+        parts.add(path.endsWith(EXTENSION) ? path.substring(0, path.length() - EXTENSION.length()) : path);
+        if (obj.flipped()) {
+            parts.add("flipped");
+        }
+        if (obj.materials() != null) {
+            parts.add(obj.materials().getPath());
+        }
+        if (parent != null) {
+            parts.add(parent.value());
+        }
+        return Key.key(obj.file().getNamespace(), String.join("/", parts));
     }
 }
