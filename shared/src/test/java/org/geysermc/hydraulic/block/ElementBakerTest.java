@@ -92,6 +92,22 @@ class ElementBakerTest {
     }
 
     @Test
+    void stretchesFlatElementsThatAreAtAnAngle() {
+        Matrix3f expected = new Matrix3f().rotationY((float) Math.toRadians(-45)).scale(1, 1, (float) Math.sqrt(2));
+        ElementRotation rotation = ElementRotation.of(new Vector3Float(5, 12, 3), Axis3D.Y, -45, false);
+        Element flat = BOX.toBuilder().from(new Vector3Float(-1, 0, 1)).to(new Vector3Float(15, 16, 1)).rotation(rotation).build();
+        Element turned = ElementBaker.turnDiagonally(flat, Axis3D.Z);
+        assertCorner(expected, flat, flat.from(), turned, turned.from());
+        assertCorner(expected, flat, flat.to(), turned, turned.to());
+    }
+
+    private static void assertCorner(Matrix3f expected, Element original, Vector3Float corner, Element turned, Vector3Float turnedCorner) {
+        Vector3f position = position(original.toBuilder().from(corner).to(corner).build());
+        Vector3f turnedPosition = position(turned.toBuilder().from(turnedCorner).to(turnedCorner).build());
+        assertTrue(expected.transform(position.sub(8, 8, 8)).add(8, 8, 8).equals(turnedPosition, 0.001f), turnedPosition::toString);
+    }
+
+    @Test
     void fullTurnChangesNothing() {
         Element rotated = prepare(BOX);
         for (int i = 0; i < 4; i++) {

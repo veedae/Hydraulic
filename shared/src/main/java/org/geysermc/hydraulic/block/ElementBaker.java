@@ -13,9 +13,11 @@ import team.unnamed.creative.model.ElementRotation;
 import team.unnamed.creative.texture.TextureUV;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /**
  * Bakes the parts of a Java model that Bedrock geometry has no equivalent for into its elements.
@@ -65,32 +67,52 @@ public final class ElementBaker {
     @NotNull
     public static Element turnDiagonally(@NotNull Element element, @NotNull Axis3D stretched) {
         ElementRotation rotation = element.rotation();
-        Matrix3f matrix = rotation == null ? new Matrix3f() : matrix(rotation);
-        Vector3Float origin = rotation == null ? BLOCK_CENTER : rotation.origin();
-        Matrix3f turn = new Matrix3f().rotationY((float) Math.toRadians(-45));
+        Vector3f origin = vector(rotation == null ? BLOCK_CENTER : rotation.origin());
+        Vector3f center = vector(BLOCK_CENTER);
+        Matrix3f turn = new Matrix3f()
+                .rotationY((float) Math.toRadians(-45))
+                .scale(vector(Vector3Float.ONE.with(stretched, (float) Math.sqrt(2))));
 
-        // The element can already be rotated, so work out how much of its own axes are along the stretched one
-        Vector3f along = matrix.transpose(new Matrix3f()).transform(vector(Vector3Float.ZERO.with(stretched, 1)));
-        Vector3Float scale = new Vector3Float(stretch(along.x), stretch(along.y), stretch(along.z));
+        // Where the edges of the element go, which don't have to be at right angles anymore if it was already rotated
+        Matrix3f edges = rotation == null ? turn : turn.mul(matrix(rotation), new Matrix3f());
+        Vector3f size = vector(element.to().subtract(element.from()));
+        Matrix3f turned = straighten(edges, size);
+        Vector3f turnedSize = new Vector3f();
+        for (int axis = 0; axis < 3; axis++) {
+            float scale = turned.getColumn(axis, new Vector3f()).dot(edges.getColumn(axis, new Vector3f()));
+            turnedSize.setComponent(axis, size.get(axis) * scale);
+        }
 
-        Vector3Float offset = origin.subtract(BLOCK_CENTER);
-        Vector3f turnedOffset = turn.transform(vector(offset.with(stretched, offset.get(stretched) * stretch(1))));
-        Vector3Float turnedOrigin = BLOCK_CENTER.add(turnedOffset.x, turnedOffset.y, turnedOffset.z);
+        Vector3f turnedOrigin = turn.transform(origin.sub(center, new Vector3f())).add(center);
+        Vector3f middle = size.mul(0.5f, new Vector3f()).add(vector(element.from())).sub(origin);
+        Vector3f from = turned.transpose(new Matrix3f()).transform(edges.transform(middle)).sub(turnedSize.mul(0.5f, new Vector3f())).add(turnedOrigin);
 
-        Vector3Float angles = rotation == null ? Vector3Float.ZERO : rotation.rotation();
-        boolean upright = angles.x() == 0 && angles.z() == 0;
+        boolean upright = rotation == null || rotation.rotation().x() == 0 && rotation.rotation().z() == 0;
+        Vector3Float angles = upright ? new Vector3Float(0, (float) Math.toDegrees(Math.atan2(-turned.m02(), turned.m00())), 0) : angles(turned);
         return element.toBuilder()
-                .from(clamp(element.from().subtract(origin).multiply(scale).add(turnedOrigin)))
-                .to(clamp(element.to().subtract(origin).multiply(scale).add(turnedOrigin)))
-                .rotation(new ElementRotation(turnedOrigin, upright ? angles.y(angles.y() - 45) : angles(turn.mul(matrix)), false))
+                .from(clamp(vector(from)))
+                .to(clamp(vector(from.add(turnedSize))))
+                .rotation(new ElementRotation(vector(turnedOrigin), angles, false))
                 .build();
     }
 
     /**
-     * Gets how much longer something gets if the given part of it is along an axis that is stretched by the square root of 2.
+     * Gets the rotation that is the closest to where the edges of an element go. This is exact for its longest edge,
+     * and for all edges of flat elements that stay rectangular.
      */
-    private static float stretch(float along) {
-        return (float) Math.sqrt(1 + along * along);
+    private static Matrix3f straighten(Matrix3f edges, Vector3f size) {
+        List<Integer> axes = IntStream.range(0, 3).boxed()
+                .sorted(Comparator.comparingDouble(axis -> -size.get(axis) * edges.getColumn(axis, new Vector3f()).length()))
+                .toList();
+        int first = axes.get(0);
+        int second = axes.get(1);
+        int third = axes.get(2);
+
+        Vector3f longest = edges.getColumn(first, new Vector3f()).normalize();
+        Vector3f middle = edges.getColumn(second, new Vector3f());
+        middle.sub(longest.mul(middle.dot(longest), new Vector3f())).normalize();
+        Vector3f shortest = longest.cross(middle, new Vector3f()).mul((second - first + 3) % 3 == 1 ? 1 : -1);
+        return new Matrix3f().setColumn(first, longest).setColumn(second, middle).setColumn(third, shortest);
     }
 
     private static Element rotate(Element element, ModelRotation rotation) {
@@ -291,6 +313,10 @@ public final class ElementBaker {
 
     private static Vector3f vector(Vector3Float vector) {
         return new Vector3f(vector.x(), vector.y(), vector.z());
+    }
+
+    private static Vector3Float vector(Vector3f vector) {
+        return new Vector3Float(vector.x, vector.y, vector.z);
     }
 
     private static float maxComponent(Vector3f vector) {
