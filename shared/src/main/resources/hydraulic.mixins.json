@@ -7,6 +7,7 @@
     "minecraft.EntityInvoker",
     "minecraft.ServerCommonPacketListenerImplMixin",
     "minecraft.ServerWatchdogMixin",
+    "conduit.CallScannerMixin",
     "converter.ModelConverterMixin",
     "converter.TextureConverterMixin",
     "converter.VanillaPackProviderMixin",
