@@ -14,11 +14,13 @@ import java.util.Set;
 
 /**
  * Takes out what a class can't do on a server, so that the rest of it still runs. Calls to classes that are missing
- * return null or zero, and a class extending one that is missing only keeps its static members. Any other mention of
- * a missing class is left for {@link ClientClassLoader} to rename.
+ * return nothing, and a class extending one that is missing only keeps its static members. Any other mention of a
+ * missing class is left for {@link ClientClassLoader} to rename.
  */
 final class MissingCodeRemover extends ClassVisitor {
     static final int API = Opcodes.ASM9;
+
+    private static final Set<String> COLLECTIONS = Set.of("java/util/List", "java/util/Set", "java/util/Map");
 
     private final ClientClassLoader loader;
     private final Remapper remapper;
@@ -152,6 +154,11 @@ final class MissingCodeRemover extends ClassVisitor {
         }
 
         private void pushNothing(Type type) {
+            if (COLLECTIONS.contains(type.getInternalName())) {
+                super.visitMethodInsn(Opcodes.INVOKESTATIC, type.getInternalName(), "of", "()" + type.getDescriptor(), true);
+                return;
+            }
+
             switch (type.getSort()) {
                 case Type.VOID -> {
                 }

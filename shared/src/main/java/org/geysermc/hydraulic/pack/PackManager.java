@@ -13,6 +13,7 @@ import org.geysermc.event.Event;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.hydraulic.Constants;
 import org.geysermc.hydraulic.HydraulicImpl;
+import org.geysermc.hydraulic.client.VanillaClasses;
 import org.geysermc.hydraulic.pack.context.PackEventContext;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.pack.context.PackPreProcessContext;
@@ -77,6 +78,7 @@ public class PackManager {
     private List<ConverterPipeline<?, ?>> packConverters;
     private ModAssets allAssets;
     private ResourcePack vanillaPack;
+    private VanillaClasses vanillaClasses;
 
     public PackManager(HydraulicImpl hydraulic) {
         this.hydraulic = hydraulic;
@@ -335,5 +337,18 @@ public class PackManager {
 
     public Path getVanillaPath() {
         return vanillaPath;
+    }
+
+    /**
+     * Gets the classes of vanilla's client that are kept to run the code of mods.
+     *
+     * @return the classes
+     */
+    @NotNull
+    public VanillaClasses vanillaClasses() {
+        if (this.vanillaClasses == null) {
+            this.vanillaClasses = new VanillaClasses(this.vanillaPath);
+        }
+        return this.vanillaClasses;
     }
 }
