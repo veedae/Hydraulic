@@ -21,6 +21,7 @@
     "creative.VariantMixin",
     "geyser.AgeableEntityMixin",
     "geyser.ClientboundAddEntityPacketMixin",
+    "geyser.CustomBlockRegistryPopulatorMixin",
     "geyser.EntityUtilsMixin",
     "geyser.ItemTranslatorMixin",
     "geyser.JavaAddEntityTranslatorMixin",
