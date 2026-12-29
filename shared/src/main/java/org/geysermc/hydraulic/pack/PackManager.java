@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -97,7 +98,7 @@ public class PackManager {
                 mod.roots()
                     .stream()
                     .map(path -> readPack(mod, path))
-                    .toList()
+                    .collect(Collectors.toCollection(ArrayList::new))
             );
         }
 
@@ -115,6 +116,7 @@ public class PackManager {
 
         this.vanillaPack = MinecraftResourcePackReader.minecraft().readFromZipFile(this.getVanillaPath());
         this.allAssets = new ModAssets(allMods, modPacks, this.vanillaPack);
+        generateAssets(mods, modPacks);
 
         this.packConverters = new ArrayList<>(AssetConverters.converters(hydraulic.isDev()));
         this.packConverters.remove(AssetConverters.MODEL); // Added by the modules for the models they need
@@ -144,6 +146,25 @@ public class PackManager {
         }
 
         GeyserApi.api().eventBus().register(this.hydraulic, new PackListener(this.hydraulic, this));
+    }
+
+    /**
+     * Adds the assets that mods don't have in their jars.
+     */
+    private void generateAssets(Collection<ModInfo> mods, Map<String, List<ResourcePack>> modPacks) {
+        for (AssetGenerator generator : ServiceLoader.load(AssetGenerator.class)) {
+            for (ModInfo mod : mods) {
+                ResourcePack pack = ResourcePack.resourcePack();
+                try {
+                    generator.generate(mod, this.allAssets, pack);
+                } catch (Throwable t) {
+                    LOGGER.error("Failed to generate assets for mod {}", mod.id(), t);
+                }
+
+                this.allAssets.add(pack);
+                modPacks.get(mod.id()).add(pack);
+            }
+        }
     }
 
     /**
@@ -274,6 +295,7 @@ public class PackManager {
 
     /**
      * Finds which mod provides the asset file for a block or item, and adds the mapping to {@code target}.
+     * If the file doesn't exist, the block or item is still shown as missing like on Java, as part of the mod it's named after.
      *
      * @param target mod ID to entry map to record into
      * @param id the registry ID being looked up
@@ -283,12 +305,15 @@ public class PackManager {
      */
     private void registerAssetOwner(Multimap<String, Identifier> target, Identifier id, Identifier assetId, String assetType, String description) {
         final String assetPath = "assets/" + assetId.getNamespace() + "/" + assetType + "/" + assetId.getPath() + ".json";
-        this.namespacesToMods.get(id.getNamespace()).stream()
+        final List<ModInfo> candidates = this.namespacesToMods.get(id.getNamespace());
+        candidates.stream()
             .filter(mod -> mod.resolveFile(assetPath) != null)
             .findFirst()
+            .or(() -> this.hydraulic.mods().stream().filter(mod -> mod.id().equals(id.getNamespace())).findFirst())
+            .or(() -> candidates.stream().findFirst())
             .ifPresentOrElse(
                 mod -> target.put(mod.id(), id),
-                () -> LOGGER.warn("Failed to find path for {} {}, skipping", description, id)
+                () -> LOGGER.warn("Failed to find the mod that {} {} is from, skipping", description, id)
             );
     }
 
