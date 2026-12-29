@@ -5,6 +5,7 @@ import org.geysermc.conduit.Conduits;
 import org.geysermc.conduit.Value;
 import org.geysermc.hydraulic.entity.JavaEntityModel;
 import org.geysermc.hydraulic.entity.conduit.Identifier;
+import org.geysermc.hydraulic.entity.conduit.LambdaCalls;
 import org.geysermc.hydraulic.entity.conduit.ModelLayerLocation;
 import org.geysermc.hydraulic.entity.vanilla.VanillaModels;
 import org.jetbrains.annotations.NotNull;
@@ -97,6 +98,12 @@ public record ModelBinding(@NotNull String modelClass, @NotNull String namespace
 
         ModelLayerLocation location = Conduits.as(args.getFirst(), ModelLayerLocation.class, context);
         Identifier model = location == null ? null : location.model();
+        if (model == null || model.path() == null) {
+            Value followed = LambdaCalls.follow(args.getFirst(), context);
+            location = followed == null ? null : Conduits.as(followed, ModelLayerLocation.class, context);
+            model = location == null ? null : location.model();
+        }
+
         if (model == null || model.namespace() == null || model.path() == null || location.layer() == null) {
             return null;
         }
