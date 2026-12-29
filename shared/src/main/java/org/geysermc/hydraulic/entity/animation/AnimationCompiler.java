@@ -115,7 +115,7 @@ public final class AnimationCompiler {
             for (int axis = 0; axis < 3; axis++) {
                 molang[axis] = axes[axis] == null ? kind.identity() : compiler.compile(axes[axis]);
                 if (molang[axis] == null) {
-                    logger.debug("Could not compile {} {} axis {} of {}", bone, kind, axis, name);
+                    logger.debug("Could not compile {} {} axis {} of {}: {}", bone, kind, axis, name, compiler.problem(axes[axis]));
                     molang[axis] = kind.identity();
                 }
                 moves |= !molang[axis].equals(kind.identity());

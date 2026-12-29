@@ -21,6 +21,9 @@ public final class MolangCompiler {
     private static final int HOIST_SIZE = 4;
     private static final Value LEFT_ARM = new Value.Constructed("net/minecraft/world/entity/HumanoidArm", List.of(Value.literal("LEFT"), Value.literal(0)));
     private static final Value RIGHT_ARM = new Value.Constructed("net/minecraft/world/entity/HumanoidArm", List.of(Value.literal("RIGHT"), Value.literal(1)));
+    private static final String JOML_MATH = "org/joml/Math";
+    private static final String ANIMATION_STATE = "net/minecraft/world/entity/AnimationState";
+    private static final String GET_INITIAL_POSE = "getInitialPose";
     private static final double EPSILON = 1e-6;
     private static final MathContext PRECISION = new MathContext(9);
 
@@ -88,6 +91,23 @@ public final class MolangCompiler {
     }
 
     /**
+     * Finds why an expression doesn't compile.
+     *
+     * @param value an expression that doesn't compile
+     * @return the innermost part of it with no Molang equivalent
+     */
+    @NotNull
+    Value problem(@NotNull Value value) {
+        for (Value child : children(value)) {
+            if (this.molang(child) == null) {
+                return this.problem(child);
+            }
+        }
+
+        return value;
+    }
+
+    /**
      * Works out an expression that is always the same.
      *
      * @param value the expression
@@ -126,6 +146,10 @@ public final class MolangCompiler {
             molang = literal(idle);
         }
 
+        if (molang == null) {
+            molang = idleCall(value);
+        }
+
         if (molang != null && molang.constant() == null
                 && this.references.getOrDefault(value, 0) > 1 && size(value) >= HOIST_SIZE) {
             String variable = "v." + this.prefix + this.variables.size();
@@ -135,6 +159,21 @@ public final class MolangCompiler {
 
         this.compiled.put(value, molang);
         return molang;
+    }
+
+    // What an object in the render state answers while the entity does nothing
+    @Nullable
+    private static Molang idleCall(@NotNull Value value) {
+        if (!(value instanceof Value.InstanceCall(String owner, String name, Value.InstanceField(Value.Parameter(int index), String _, String _), List<Value> args))
+                || index != 0 || !args.isEmpty()) {
+            return null;
+        }
+
+        return switch (name) {
+            case "isStarted" -> owner.equals(ANIMATION_STATE) ? number(0) : null;
+            case "isEmpty" -> owner.endsWith("RenderState") ? number(1) : null;
+            default -> null;
+        };
     }
 
     @Nullable
@@ -171,6 +210,12 @@ public final class MolangCompiler {
             }
 
             case Value.Operation(Value.Operator operator, List<Value> operands) -> this.operation(operator, operands);
+            case Value.InstanceCall(String _, String axis, Value.InstanceCall(String _, String name, Value part, List<Value> _), List<Value> _)
+                    when name.equals(GET_INITIAL_POSE) -> {
+                Double rest = this.inputs.rest(part, axis);
+                yield rest == null ? null : number(rest);
+            }
+
             case Value.InstanceCall(String _, String name, Value.InstanceCall(String owner, String held, Value.Parameter(int index), List<Value> heldArgs), List<Value> args)
                     when index == 0 && heldArgs.isEmpty() && args.isEmpty()
                     && this.inputs.idle(owner, held + "()." + name) instanceof Value.Literal(Object idle) -> literal(idle);
@@ -311,13 +356,22 @@ public final class MolangCompiler {
 
     @Nullable
     private Molang call(@NotNull String owner, @NotNull String name, @NotNull List<Value> operands) {
-        if (!owner.equals("net/minecraft/util/Mth") && !owner.equals("java/lang/Math") && !owner.equals("java/lang/StrictMath")) {
+        if (!owner.equals("net/minecraft/util/Mth") && !owner.equals("java/lang/Math") && !owner.equals("java/lang/StrictMath") && !owner.equals(JOML_MATH)) {
             return null;
         }
 
         List<Molang> args = this.molangs(operands);
         if (args == null) {
             return null;
+        }
+
+        // JOML takes these in another order than Minecraft
+        if (owner.equals(JOML_MATH) && args.size() == 3) {
+            args = switch (name) {
+                case "clamp" -> List.of(args.get(2), args.get(0), args.get(1));
+                case "lerp" -> List.of(args.get(2), args.get(0), args.get(1));
+                default -> args;
+            };
         }
 
         return switch (name) {
