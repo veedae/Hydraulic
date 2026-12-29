@@ -42,72 +42,104 @@ public final class ElementBaker {
      * Rotates elements by the rotation of a blockstate variant.
      *
      * @param elements the prepared elements
-     * @param x the variant X rotation
-     * @param y the variant Y rotation
-     * @param uvLock whether the textures stay in place, instead of rotating along with the elements
+     * @param rotation the rotation
      * @return the rotated elements
      */
     @NotNull
-    public static List<Element> rotate(@NotNull List<Element> elements, int x, int y, boolean uvLock) {
-        int xTurns = Math.floorMod(x / 90, 4);
-        int yTurns = Math.floorMod(y / 90, 4);
-        if (xTurns == 0 && yTurns == 0) {
+    public static List<Element> rotate(@NotNull List<Element> elements, @NotNull ModelRotation rotation) {
+        if (rotation.x() == 0 && rotation.y() == 0 && rotation.z() == 0) {
             return elements;
         }
 
-        return elements.stream().map(element -> rotate(element, xTurns, yTurns, uvLock)).toList();
+        return elements.stream().map(element -> rotate(element, rotation)).toList();
     }
 
-    private static Element rotate(Element element, int xTurns, int yTurns, boolean uvLock) {
+    /**
+     * Turns an element by 45 degrees clockwise around the center of the block, seen from above.
+     *
+     * @param element the prepared element
+     * @param stretched the axis the element is stretched on before turning it, so what went from
+     *                  the center to a side of the block goes to the corner afterwards
+     * @return the turned element
+     */
+    @NotNull
+    public static Element turnDiagonally(@NotNull Element element, @NotNull Axis3D stretched) {
+        ElementRotation rotation = element.rotation();
+        Matrix3f matrix = rotation == null ? new Matrix3f() : matrix(rotation);
+        Vector3Float origin = rotation == null ? BLOCK_CENTER : rotation.origin();
+        Matrix3f turn = new Matrix3f().rotationY((float) Math.toRadians(-45));
+
+        // The element can already be rotated, so work out how much of its own axes are along the stretched one
+        Vector3f along = matrix.transpose(new Matrix3f()).transform(vector(Vector3Float.ZERO.with(stretched, 1)));
+        Vector3Float scale = new Vector3Float(stretch(along.x), stretch(along.y), stretch(along.z));
+
+        Vector3Float offset = origin.subtract(BLOCK_CENTER);
+        Vector3f turnedOffset = turn.transform(vector(offset.with(stretched, offset.get(stretched) * stretch(1))));
+        Vector3Float turnedOrigin = BLOCK_CENTER.add(turnedOffset.x, turnedOffset.y, turnedOffset.z);
+
+        Vector3Float angles = rotation == null ? Vector3Float.ZERO : rotation.rotation();
+        boolean upright = angles.x() == 0 && angles.z() == 0;
+        return element.toBuilder()
+                .from(clamp(element.from().subtract(origin).multiply(scale).add(turnedOrigin)))
+                .to(clamp(element.to().subtract(origin).multiply(scale).add(turnedOrigin)))
+                .rotation(new ElementRotation(turnedOrigin, upright ? angles.y(angles.y() - 45) : angles(turn.mul(matrix)), false))
+                .build();
+    }
+
+    /**
+     * Gets how much longer something gets if the given part of it is along an axis that is stretched by the square root of 2.
+     */
+    private static float stretch(float along) {
+        return (float) Math.sqrt(1 + along * along);
+    }
+
+    private static Element rotate(Element element, ModelRotation rotation) {
         Map<CubeFace, ElementFace> faces = new EnumMap<>(CubeFace.class);
         for (Map.Entry<CubeFace, ElementFace> entry : element.faces().entrySet()) {
-            Vector3Float normal = rotate(normal(entry.getKey()), Vector3Float.ZERO, xTurns, yTurns);
-            Vector3Float up = rotate(up(entry.getKey()), Vector3Float.ZERO, xTurns, yTurns);
+            Vector3Float normal = rotate(normal(entry.getKey()), Vector3Float.ZERO, rotation);
+            Vector3Float up = rotate(up(entry.getKey()), Vector3Float.ZERO, rotation);
             CubeFace direction = facing(normal);
             int turns = textureTurns(direction, up);
 
             ElementFace face = entry.getValue();
-            CubeFace cullFace = face.cullFace() == null ? null : facing(rotate(normal(face.cullFace()), Vector3Float.ZERO, xTurns, yTurns));
+            CubeFace cullFace = face.cullFace() == null ? null : facing(rotate(normal(face.cullFace()), Vector3Float.ZERO, rotation));
             faces.put(direction, ElementFace.face(
-                    uvLock ? rotate(face.uv(), turns) : face.uv(),
+                    rotation.uvLock() ? rotate(face.uv(), turns) : face.uv(),
                     face.texture(),
                     cullFace,
-                    uvLock ? face.rotation() : (face.rotation() + turns * 90) % 360,
+                    rotation.uvLock() ? face.rotation() : (face.rotation() + turns * 90) % 360,
                     face.tintIndex()
             ));
         }
 
-        Vector3Float from = rotate(element.from(), BLOCK_CENTER, xTurns, yTurns);
-        Vector3Float to = rotate(element.to(), BLOCK_CENTER, xTurns, yTurns);
+        Vector3Float from = rotate(element.from(), BLOCK_CENTER, rotation);
+        Vector3Float to = rotate(element.to(), BLOCK_CENTER, rotation);
         return element.toBuilder()
                 .from(min(from, to))
                 .to(max(from, to))
-                .rotation(rotate(element.rotation(), xTurns, yTurns))
+                .rotation(rotate(element.rotation(), rotation))
                 .faces(faces)
                 .build();
     }
 
     @Nullable
-    private static ElementRotation rotate(@Nullable ElementRotation rotation, int xTurns, int yTurns) {
-        if (rotation == null) {
+    private static ElementRotation rotate(@Nullable ElementRotation elementRotation, ModelRotation rotation) {
+        if (elementRotation == null) {
             return null;
         }
 
-        ElementRotation rotated = rotation.origin(rotate(rotation.origin(), BLOCK_CENTER, xTurns, yTurns));
-        Vector3Float angles = rotation.rotation();
+        ElementRotation rotated = elementRotation.origin(rotate(elementRotation.origin(), BLOCK_CENTER, rotation));
+        Vector3Float angles = elementRotation.rotation();
         if (isSingleAxis(angles)) {
-            return rotated.rotation(rotate(angles, Vector3Float.ZERO, xTurns, yTurns));
+            return rotated.rotation(rotate(angles, Vector3Float.ZERO, rotation));
         }
 
         // The axes are applied in order, so with multiple the angles have to be worked out again
-        Matrix3f turn = new Matrix3f().rotationY((float) Math.toRadians(-90 * yTurns)).rotateX((float) Math.toRadians(-90 * xTurns));
-        Matrix3f matrix = new Matrix3f(turn).mul(matrix(rotation)).mul(turn.transpose(new Matrix3f()));
-        Vector3f radians = matrix.getEulerAnglesZYX(new Vector3f());
-        return rotated.rotation(new Vector3Float(
-                (float) Math.toDegrees(radians.x),
-                (float) Math.toDegrees(radians.y),
-                (float) Math.toDegrees(radians.z)
-        ));
+        Matrix3f turn = new Matrix3f()
+                .rotationZ((float) Math.toRadians(-rotation.z()))
+                .rotateY((float) Math.toRadians(-rotation.y()))
+                .rotateX((float) Math.toRadians(-rotation.x()));
+        return rotated.rotation(angles(new Matrix3f(turn).mul(matrix(elementRotation)).mul(turn.transpose(new Matrix3f()))));
     }
 
     private static boolean isSingleAxis(Vector3Float angles) {
@@ -177,17 +209,21 @@ public final class ElementBaker {
     }
 
     /**
-     * Rotates a point around a center the same way Java does: X first, then Y.
-     * A quarter turn on X maps (y, z) to (z, -y), and a quarter turn on Y maps (x, z) to (-z, x).
+     * Rotates a point around a center the same way Java does. A quarter turn on X maps (y, z) to (z, -y),
+     * one on Y maps (x, z) to (-z, x) and one on Z maps (x, y) to (y, -x).
      */
-    private static Vector3Float rotate(Vector3Float vector, Vector3Float center, int xTurns, int yTurns) {
+    private static Vector3Float rotate(Vector3Float vector, Vector3Float center, ModelRotation rotation) {
         Vector3Float v = vector.subtract(center);
-        for (int i = 0; i < xTurns; i++) {
+        for (int i = 0; i < rotation.x() / 90; i++) {
             v = new Vector3Float(v.x(), v.z(), -v.y());
         }
 
-        for (int i = 0; i < yTurns; i++) {
+        for (int i = 0; i < rotation.y() / 90; i++) {
             v = new Vector3Float(-v.z(), v.y(), v.x());
+        }
+
+        for (int i = 0; i < rotation.z() / 90; i++) {
+            v = new Vector3Float(v.y(), -v.x(), v.z());
         }
 
         return v.add(center);
@@ -246,6 +282,15 @@ public final class ElementBaker {
     private static Matrix3f matrix(ElementRotation rotation) {
         Vector3Float angles = rotation.rotation();
         return new Matrix3f().rotationZYX((float) Math.toRadians(angles.z()), (float) Math.toRadians(angles.y()), (float) Math.toRadians(angles.x()));
+    }
+
+    private static Vector3Float angles(Matrix3f matrix) {
+        Vector3f radians = matrix.getEulerAnglesZYX(new Vector3f());
+        return new Vector3Float((float) Math.toDegrees(radians.x), (float) Math.toDegrees(radians.y), (float) Math.toDegrees(radians.z));
+    }
+
+    private static Vector3f vector(Vector3Float vector) {
+        return new Vector3f(vector.x(), vector.y(), vector.z());
     }
 
     private static float maxComponent(Vector3f vector) {

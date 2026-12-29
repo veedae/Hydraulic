@@ -162,7 +162,7 @@ public final class BlockModelConverter {
     @NotNull
     public BlockVisual convertItem(@NotNull Item item, @NotNull List<ReferenceItemModel> models) {
         List<Part> parts = models.stream()
-                .map(model -> new Part(model(model.model()), 0, 0, false, List.of(), new BlockTints(tints(model), BlockTint.NONE, false)))
+                .map(model -> new Part(model(model.model()), ModelRotation.NONE, List.of(), new BlockTints(tints(model), BlockTint.NONE, false)))
                 .filter(part -> !part.model().elements().isEmpty())
                 .toList();
         if (parts.size() == 1) {
@@ -235,14 +235,29 @@ public final class BlockModelConverter {
             // Geometry and rotation come from the most common variant, see TextureVariations for the rest
             Variant variant = Collections.max(multiVariant.variants(), Comparator.comparingInt(Variant::weight));
             BlockModel model = model(variant.model());
-            if (model == BlockModel.MISSING) {
+            if (model == BlockModel.MISSING && variant instanceof ExtendedVariant extended && extended.hydraulic$isCustom()) {
+                // The item is the best hint for what the mod draws, there's nothing to show without it
+                model = itemModel(BuiltInRegistries.BLOCK.getValue(block).asItem());
+                if (model == null) {
+                    continue;
+                }
+            } else if (model == BlockModel.MISSING) {
                 this.context.logger().warn("Missing model {} for block {}", variant.model(), block);
             }
 
-            parts.add(new Part(model, Math.floorMod(variant.x(), 360), Math.floorMod(variant.y(), 360), variant.uvLock(), multiVariant.variants(), tints));
+            parts.add(new Part(model, ModelRotation.of(variant), multiVariant.variants(), tints));
         }
 
         return parts;
+    }
+
+    @Nullable
+    private BlockModel itemModel(Item item) {
+        return ItemModels.inInventory(this.context.allAssets(), item).stream()
+                .map(model -> model(model.model()))
+                .filter(model -> !model.elements().isEmpty())
+                .findFirst()
+                .orElse(null);
     }
 
     private BlockModel model(Key key) {
@@ -262,10 +277,10 @@ public final class BlockModelConverter {
         }
 
         BlockModel model = part.model();
-        // Rotating the whole block would also rotate its textures, so the rotation has to be part of the geometry for uvlock
-        List<Element> elements = part.uvLock() ? part.rotatedElements() : model.elements();
-        int rotX = part.uvLock() ? 0 : part.x();
-        int rotY = part.uvLock() ? 0 : part.y();
+        boolean baked = part.rotation().needsBaking();
+        List<Element> elements = baked ? part.rotatedElements() : model.elements();
+        int rotX = baked ? 0 : part.rotation().x();
+        int rotY = baked ? 0 : part.rotation().y();
 
         Map<String, String> variations = TextureVariations.collect(part.variants(), this::model, this.context.allAssets(), this.atlas);
         // The full block geometry from vanilla is always shown like most blocks are
@@ -284,7 +299,7 @@ public final class BlockModelConverter {
         Slots slots = new Slots();
         List<Element> slotted = elements.stream().map(element -> withSlots(slots, part, variations, element)).toList();
 
-        Key key = part.uvLock() ? part.rotatedKey() : model.shapeKey();
+        Key key = baked ? part.rotation().appendTo(model.shapeKey()) : model.shapeKey();
         slots.textures().put(DEFAULT_MATERIAL, particle(part, slots.textures().values()));
         BlockGeometry geometry = new BlockGeometry(addGeometry(key, slotted, model.display()), block instanceof LeavesBlock ? addLeavesCulling(key, slotted) : null);
         return new BlockVisual(geometry, rotX, rotY, slots.textures(), transparency(model));
@@ -496,16 +511,11 @@ public final class BlockModelConverter {
     /**
      * A model that is drawn in some states of a block, or for its item.
      */
-    private record Part(@NotNull BlockModel model, int x, int y, boolean uvLock, @NotNull List<Variant> variants, @NotNull BlockTints tints) {
-        private static final Part MISSING = new Part(BlockModel.MISSING, 0, 0, false, List.of(), new BlockTints(List.of(), BlockTint.NONE, false));
+    private record Part(@NotNull BlockModel model, @NotNull ModelRotation rotation, @NotNull List<Variant> variants, @NotNull BlockTints tints) {
+        private static final Part MISSING = new Part(BlockModel.MISSING, ModelRotation.NONE, List.of(), new BlockTints(List.of(), BlockTint.NONE, false));
 
         private List<Element> rotatedElements() {
-            return ElementBaker.rotate(this.model.elements(), this.x, this.y, this.uvLock);
-        }
-
-        private Key rotatedKey() {
-            Key key = this.model.shapeKey();
-            return this.x == 0 && this.y == 0 ? key : Key.key(key.namespace(), key.value() + "_uvlock_x" + this.x + "_y" + this.y);
+            return ElementBaker.rotate(this.model.elements(), this.rotation);
         }
     }
 

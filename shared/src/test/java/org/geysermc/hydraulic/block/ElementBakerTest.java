@@ -1,5 +1,10 @@
 package org.geysermc.hydraulic.block;
 
+import com.mojang.math.OctahedralGroup;
+import com.mojang.math.Quadrant;
+import net.minecraft.core.Direction;
+import org.joml.Matrix3f;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 import team.unnamed.creative.base.Axis3D;
 import team.unnamed.creative.base.CubeFace;
@@ -10,10 +15,12 @@ import team.unnamed.creative.model.ElementRotation;
 
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ElementBakerTest {
     // Not symmetrical on any axis
@@ -52,10 +59,43 @@ class ElementBakerTest {
     }
 
     @Test
+    void rotatesInTheSameOrderAsTheGame() {
+        for (Quadrant x : Quadrant.values()) {
+            for (Quadrant y : Quadrant.values()) {
+                for (Quadrant z : Quadrant.values()) {
+                    OctahedralGroup expected = Quadrant.fromXYZAngles(x, y, z);
+                    ModelRotation rotation = new ModelRotation(x.shift * 90, y.shift * 90, z.shift * 90, false);
+                    Element rotated = ElementBaker.rotate(List.of(prepare(BOX)), rotation).getFirst();
+                    for (CubeFace face : CubeFace.values()) {
+                        Direction direction = expected.rotate(Direction.valueOf(face.name()));
+                        assertEquals("#" + face.name().toLowerCase(Locale.ROOT), rotated.faces().get(CubeFace.valueOf(direction.name())).texture(), rotation.toString());
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void turnsDiagonally() {
+        // The mod stretches every corner on the axis, and turns it afterwards
+        Matrix3f expected = new Matrix3f().rotationY((float) Math.toRadians(-45)).scale(1, 1, (float) Math.sqrt(2));
+        for (float angle : new float[] { 0, 45, 90 }) {
+            ElementRotation rotation = angle == 0 ? null : ElementRotation.of(new Vector3Float(2, 3, 4), Axis3D.Y, angle, false);
+            // Something that is already at an angle would be skewed, so only check the center for those
+            boolean skewed = angle == 45;
+            for (Vector3Float point : skewed ? List.of(new Vector3Float(2, 3, 4)) : List.of(BOX.from(), BOX.to())) {
+                Element element = BOX.toBuilder().from(point).to(point).rotation(rotation).build();
+                Vector3f turned = expected.transform(position(element).sub(8, 8, 8)).add(8, 8, 8);
+                assertTrue(turned.equals(position(ElementBaker.turnDiagonally(element, Axis3D.Z)), 0.001f), angle + " " + point);
+            }
+        }
+    }
+
+    @Test
     void fullTurnChangesNothing() {
         Element rotated = prepare(BOX);
         for (int i = 0; i < 4; i++) {
-            rotated = ElementBaker.rotate(List.of(rotated), 90, 0, false).getFirst();
+            rotated = ElementBaker.rotate(List.of(rotated), new ModelRotation(90, 0, 0, false)).getFirst();
         }
 
         assertEquals(prepare(BOX), rotated);
@@ -117,7 +157,7 @@ class ElementBakerTest {
     }
 
     private static Element rotate(Element element, int x, int y, boolean uvLock) {
-        return ElementBaker.rotate(ElementBaker.prepare(List.of(element)), x, y, uvLock).getFirst();
+        return ElementBaker.rotate(ElementBaker.prepare(List.of(element)), new ModelRotation(x, y, 0, uvLock)).getFirst();
     }
 
     private static Element box(Vector3Float from, Vector3Float to) {
@@ -132,5 +172,22 @@ class ElementBakerTest {
     // Uses the name of the face as texture, so it can be recognised after being rotated
     private static ElementFace face(CubeFace face) {
         return ElementFace.face(null, "#" + face.name().toLowerCase(), face, 0, ElementFace.DEFAULT_TINT_INDEX);
+    }
+
+    // Gets where the start of an element is after its rotation
+    private static Vector3f position(Element element) {
+        Vector3f position = new Vector3f(element.from().x(), element.from().y(), element.from().z());
+        ElementRotation rotation = element.rotation();
+        if (rotation == null) {
+            return position;
+        }
+
+        Vector3f origin = new Vector3f(rotation.origin().x(), rotation.origin().y(), rotation.origin().z());
+        Vector3Float angles = rotation.rotation();
+        return position.sub(origin)
+                .rotateX((float) Math.toRadians(angles.x()))
+                .rotateY((float) Math.toRadians(angles.y()))
+                .rotateZ((float) Math.toRadians(angles.z()))
+                .add(origin);
     }
 }

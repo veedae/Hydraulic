@@ -64,7 +64,7 @@ public final class TextureVariations {
 
     private static boolean onlyTexturesDiffer(List<Variant> variants, Function<Key, BlockModel> models) {
         Variant first = variants.getFirst();
-        return variants.stream().allMatch(variant -> variant.x() == first.x() && variant.y() == first.y() && variant.uvLock() == first.uvLock()
+        return variants.stream().allMatch(variant -> ModelRotation.of(variant).equals(ModelRotation.of(first))
                 && models.apply(variant.model()).elements().equals(models.apply(first.model()).elements()));
     }
 
