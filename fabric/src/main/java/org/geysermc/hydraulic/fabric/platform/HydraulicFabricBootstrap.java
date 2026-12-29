@@ -22,6 +22,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -40,7 +41,8 @@ public class HydraulicFabricBootstrap implements HydraulicBootstrap {
             .filter(mod -> mod.getMetadata().getEnvironment().matches(EnvType.CLIENT))
             .filter(mod -> mod.getOrigin().getKind() != ModOrigin.Kind.NESTED) // Nested jars are handled in resolveJiJ below
             .<ModInfo>mapMulti((mod, output) -> FabricUtil.resolveJiJ(mod.getRootPaths(), originOf(mod), output))
-            .collect(Collectors.toUnmodifiableMap(ModInfo::id, Function.identity(), this::maxByVersion))
+            // In the order that Fabric loads their resources in. Packs that change on every start would also be downloaded again
+            .collect(Collectors.toMap(ModInfo::id, Function.identity(), this::maxByVersion, TreeMap::new))
     );
 
     private final Supplier<List<ModInfo>> modsList = Suppliers.memoize(() ->

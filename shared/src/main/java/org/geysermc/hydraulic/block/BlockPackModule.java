@@ -54,6 +54,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 @AutoService(PackModule.class)
 public class BlockPackModule extends PackModule<BlockPackModule> {
@@ -147,13 +148,15 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         BedrockResourcePack bedrockPack = context.bedrockResourcePack();
 
         BlockSounds sounds = BlockSounds.of(context.registryValues(BuiltInRegistries.BLOCK));
-        sounds.blocks().forEach(bedrockPack::addBlock);
+        // Sorted, as the order would otherwise change on every start, along with the pack
+        Map<String, Blocks> blocks = new TreeMap<>(sounds.blocks());
         context.storage().itemBlocks().forEach((item, identifier) -> {
             Blocks placed = sounds.blocks().get(BlockIdentifiers.of(Block.byItem(item)).toString());
             if (placed != null) {
-                bedrockPack.addBlock(identifier.toString(), placed);
+                blocks.put(identifier.toString(), placed);
             }
         });
+        blocks.forEach(bedrockPack::addBlock);
 
         Sounds blockSounds = sounds.sounds();
         if (blockSounds != null && bedrockPack.sounds() != null) {

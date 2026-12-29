@@ -13,7 +13,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -175,7 +174,7 @@ public final class BlockSounds {
 
     @NotNull
     private static Map<SoundType, String> vanillaGroups() {
-        Map<SoundType, String> groups = new IdentityHashMap<>();
+        Map<SoundType, String> groups = new LinkedHashMap<>();
         for (Field field : SoundType.class.getFields()) {
             if (!Modifier.isStatic(field.getModifiers()) || field.getType() != SoundType.class) {
                 continue;
