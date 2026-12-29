@@ -19,8 +19,10 @@ import org.geysermc.hydraulic.entity.conduit.EntityFactory;
 import org.geysermc.hydraulic.entity.conduit.EntityRendererRegistration;
 import org.geysermc.hydraulic.entity.conduit.EntityRenderers;
 import org.geysermc.hydraulic.entity.conduit.EntityTypeBuilder;
+import org.geysermc.hydraulic.entity.conduit.GlitchCoreRenderHelper;
 import org.geysermc.hydraulic.entity.conduit.LivingEntityRenderer;
 import org.geysermc.hydraulic.entity.conduit.ModelLayerLocation;
+import org.geysermc.hydraulic.entity.conduit.ModelLayerRegistration;
 import org.geysermc.hydraulic.entity.geckolib.GeckoLibEntity;
 import org.geysermc.hydraulic.entity.geckolib.GeckoLibScanner;
 import org.geysermc.hydraulic.entity.layer.LayerBuilder;
@@ -37,6 +39,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Scans a mod's jars for its entity types, the renderers registered for them, and the model
@@ -85,8 +88,7 @@ public final class EntityScanner {
 
         Map<String, JavaEntityModel> layers = new HashMap<>();
         LayerBuilder layerBuilder = new LayerBuilder(this.context.classLoader());
-        vm.intercept(layerInfo.registryClass());
-        vm.capture(layerInfo.captureChannel().get(), registration -> {
+        Consumer<ModelLayerRegistration> layerListener = registration -> {
             ModelLayerLocation location = registration.location();
             if (location == null || location.model() == null) {
                 this.logger.debug("Model layer registration could not be resolved");
@@ -106,7 +108,10 @@ public final class EntityScanner {
             this.logger.debug("Built {}:{} layer={} texture={}x{} parts={}",
                 model.namespace(), model.path(), model.layer(),
                 model.textureWidth(), model.textureHeight(), model.parts().size());
-        });
+        };
+
+        vm.intercept(layerInfo.registryClass());
+        vm.capture(layerInfo.captureChannel().get(), layerListener);
 
         Map<Identifier, String> types = new HashMap<>();
         vm.intercept(EntityTypeBuilder.class);
@@ -123,6 +128,9 @@ public final class EntityScanner {
         vm.capture(rendererInfo.captureChannel().get(), registrations::add);
         vm.intercept(EntityRenderers.class);
         vm.capture(EntityRenderers.CAPTURE, registrations::add);
+        vm.intercept(GlitchCoreRenderHelper.class);
+        vm.capture(GlitchCoreRenderHelper.LAYERS, layerListener);
+        vm.capture(GlitchCoreRenderHelper.RENDERERS, registrations::add);
 
         vm.execute();
 
