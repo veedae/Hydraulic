@@ -8,6 +8,7 @@ import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
+import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
@@ -18,6 +19,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.inventory.InventoryMenu;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.hydraulic.entity.runtime.SyncedValues;
+import org.geysermc.hydraulic.menu.BedrockMenu;
 import org.geysermc.hydraulic.particle.ModdedParticles;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -53,7 +55,7 @@ public abstract class ServerCommonPacketListenerImplMixin {
     }
 
     /**
-     * Leaves out what Geyser can't read.
+     * Leaves out what Geyser can't read, such as opening the menu of a mod, which {@link BedrockMenu} replaces.
      */
     @Inject(
             method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V",
@@ -62,6 +64,7 @@ public abstract class ServerCommonPacketListenerImplMixin {
     )
     private void hydraulic$leaveOut(Packet<?> packet, @Nullable ChannelFutureListener listener, CallbackInfo ci) {
         boolean unreadable = switch (packet) {
+            case ClientboundOpenScreenPacket opened -> BedrockMenu.isModded(opened.getType());
             case ClientboundContainerSetSlotPacket slot -> slot.getContainerId() == InventoryMenu.CONTAINER_ID && slot.getSlot() >= INVENTORY_SLOTS;
             default -> false;
         };

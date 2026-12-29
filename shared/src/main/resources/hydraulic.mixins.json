@@ -4,6 +4,7 @@
   "package": "org.geysermc.hydraulic.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "minecraft.AbstractContainerMenuAccessor",
     "minecraft.ByteBufCodecsMixin",
     "minecraft.DataComponentPatchMixin",
     "minecraft.EntityInvoker",
@@ -11,6 +12,8 @@
     "minecraft.RegistryFriendlyByteBufMixin",
     "minecraft.ServerCommonPacketListenerImplMixin",
     "minecraft.ServerConfigurationPacketListenerImplMixin",
+    "minecraft.ServerGamePacketListenerImplMixin",
+    "minecraft.ServerPlayerMixin",
     "minecraft.ServerWatchdogMixin",
     "minecraft.SynchedEntityDataAccessor",
     "conduit.CallScannerMixin",
