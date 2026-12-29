@@ -122,7 +122,8 @@ public final class BlockRenderers {
             if (entity != null) {
                 this.failed.add(entity.getType());
             }
-            logger.warn("Could not draw the block {}", BuiltInRegistries.BLOCK.getKey(state.getBlock()), e);
+            logger.warn("Could not draw the block {}: {}", BuiltInRegistries.BLOCK.getKey(state.getBlock()), e.toString());
+            logger.debug("Stack trace", e);
             return List.of();
         }
     }

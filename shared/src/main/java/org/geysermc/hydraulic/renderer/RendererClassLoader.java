@@ -74,7 +74,22 @@ final class RendererClassLoader extends ClientClassLoader {
         int nested = name.indexOf('$');
         byte[] outer = nested < 0 ? null : this.read(name.substring(0, nested));
         byte[] checked = outer == null ? bytes : outer;
-        return (mentions(checked, CLIENT) || mentions(checked, BLAZE3D) || isClientOnly(checked)) && !this.isShared(checked);
+        return this.isForClient(checked) && !this.isShared(checked);
+    }
+
+    /**
+     * Checks whether a class of a mod or anything it extends uses the client.
+     */
+    private boolean isForClient(byte @NotNull [] bytes) {
+        for (byte[] current = bytes; current != null; ) {
+            if (mentions(current, CLIENT) || mentions(current, BLAZE3D) || isClientOnly(current)) {
+                return true;
+            }
+
+            String superName = new ClassReader(current).getSuperName();
+            current = superName == null || superName.startsWith("net/minecraft/") ? null : this.read(superName);
+        }
+        return false;
     }
 
     /**
