@@ -30,4 +30,12 @@ public interface AbstractContainerMenuAccessor {
     @Accessor("synchronizer")
     @Nullable
     ContainerSynchronizer hydraulic$synchronizer();
+
+    /**
+     * Sets what sends the menu's contents to its player, even if the menu would rather use its own.
+     *
+     * @param synchronizer the synchronizer
+     */
+    @Accessor("synchronizer")
+    void hydraulic$setSynchronizer(ContainerSynchronizer synchronizer);
 }
