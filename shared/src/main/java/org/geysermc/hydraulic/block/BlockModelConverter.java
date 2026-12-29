@@ -15,7 +15,10 @@ import net.minecraft.world.level.block.state.properties.Property;
 import org.geysermc.hydraulic.item.ItemModels;
 import org.geysermc.hydraulic.pack.PackLogListener;
 import org.geysermc.hydraulic.pack.context.PackPreProcessContext;
+import org.geysermc.hydraulic.renderer.BlockRenderers;
+import org.geysermc.hydraulic.renderer.DrawnCube;
 import org.geysermc.hydraulic.util.GeoUtil;
+import org.geysermc.hydraulic.util.HydraulicKey;
 import org.geysermc.hydraulic.util.ImageUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -59,6 +62,7 @@ public final class BlockModelConverter {
     private static final Vector3Float CUBE_SIZE = new Vector3Float(16, 16, 16);
 
     private final PackPreProcessContext<?> context;
+    private final BlockRenderers renderers;
     private final TerrainAtlas atlas;
     // How blocks are shown as items unless their model changes it
     private final Map<ItemTransform.Type, ItemTransform> defaultDisplay;
@@ -71,8 +75,13 @@ public final class BlockModelConverter {
     // Culling rule identifier -> culling rules
     private final Map<String, JsonObject> cullingRules = new HashMap<>();
 
-    public BlockModelConverter(@NotNull PackPreProcessContext<?> context) {
+    /**
+     * @param context the context of the mod
+     * @param renderers what draws the blocks that aren't only shown with models, or null if that isn't possible
+     */
+    public BlockModelConverter(@NotNull PackPreProcessContext<?> context, @Nullable BlockRenderers renderers) {
         this.context = context;
+        this.renderers = renderers;
         this.atlas = new TerrainAtlas(context.allAssets());
         this.defaultDisplay = model(BLOCK_MODEL).display();
     }
@@ -120,12 +129,13 @@ public final class BlockModelConverter {
 
         BlockTints tints = tints(block);
         Map<List<MultiVariant>, List<Part>> variantParts = new HashMap<>();
+        DrawnModels drawn = new DrawnModels(HydraulicKey.of(id), this.defaultDisplay);
         StateValues<List<Part>> parts = StateValues.of(block, state -> {
-            if (state.getRenderShape() == RenderShape.INVISIBLE) {
-                return List.of();
+            List<Part> models = List.of();
+            if (state.getRenderShape() != RenderShape.INVISIBLE) {
+                models = definition == null ? List.of(Part.MISSING) : variantParts.computeIfAbsent(definition.variants(state), variants -> parts(id, variants, tints));
             }
-
-            return definition == null ? List.of(Part.MISSING) : variantParts.computeIfAbsent(definition.variants(state), variants -> parts(id, variants, tints));
+            return withDrawn(drawn, state, models);
         });
         if (parts.values().stream().anyMatch(stateParts -> stateParts.size() > 1)) {
             return combineParts(id, block, parts);
@@ -248,6 +258,26 @@ public final class BlockModelConverter {
             parts.add(new Part(model, ModelRotation.of(variant), multiVariant.variants(), tints));
         }
 
+        return parts;
+    }
+
+    /**
+     * Adds what the renderer of the block draws to its models.
+     */
+    private List<Part> withDrawn(DrawnModels drawnModels, BlockState state, List<Part> models) {
+        List<DrawnCube> cubes = this.renderers == null ? List.of() : this.renderers.draw(state, this.context.logger()).stream()
+                .filter(cube -> this.context.allAssets().texture(HydraulicKey.of(cube.texture())) != null) // E.g. made by code
+                .toList();
+        if (cubes.isEmpty()) {
+            return models;
+        }
+
+        // The model of a block that is only drawn has nothing but the texture of its particles
+        ModelTexture particle = models.isEmpty() ? null : models.getFirst().model().texture(BlockModel.PARTICLE);
+        DrawnModels.DrawnModel drawn = drawnModels.get(cubes, particle);
+        List<Part> parts = new ArrayList<>(models);
+        parts.removeIf(part -> part.model() == BlockModel.MISSING || part.model().elements().isEmpty());
+        parts.add(new Part(drawn.model(), drawn.rotation(), List.of(), drawn.tints()));
         return parts;
     }
 

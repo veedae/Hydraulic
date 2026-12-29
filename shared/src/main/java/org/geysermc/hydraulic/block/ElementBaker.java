@@ -241,14 +241,14 @@ public final class ElementBaker {
         return rotated;
     }
 
-    private static Vector3Float normal(CubeFace face) {
+    static Vector3Float normal(CubeFace face) {
         return Vector3Float.ZERO.with(face.axis(), face.factor());
     }
 
     /**
      * Gets the direction the top of a face's texture points to by default.
      */
-    private static Vector3Float up(CubeFace face) {
+    static Vector3Float up(CubeFace face) {
         return switch (face) {
             case UP -> new Vector3Float(0, 0, -1);
             case DOWN -> new Vector3Float(0, 0, 1);
@@ -256,7 +256,7 @@ public final class ElementBaker {
         };
     }
 
-    private static CubeFace facing(Vector3Float direction) {
+    static CubeFace facing(Vector3Float direction) {
         for (CubeFace face : CubeFace.values()) {
             if (direction.dot(normal(face)) > 0.5f) {
                 return face;
@@ -284,7 +284,7 @@ public final class ElementBaker {
         return new Matrix3f().rotationZYX((float) Math.toRadians(angles.z()), (float) Math.toRadians(angles.y()), (float) Math.toRadians(angles.x()));
     }
 
-    private static Vector3Float angles(Matrix3f matrix) {
+    static Vector3Float angles(Matrix3f matrix) {
         Vector3f radians = matrix.getEulerAnglesZYX(new Vector3f());
         return new Vector3Float((float) Math.toDegrees(radians.x), (float) Math.toDegrees(radians.y), (float) Math.toDegrees(radians.z));
     }
@@ -297,7 +297,7 @@ public final class ElementBaker {
         return Math.max(Math.max(Math.abs(vector.x), Math.abs(vector.y)), Math.abs(vector.z));
     }
 
-    private static Vector3Float clamp(Vector3Float vector) {
+    static Vector3Float clamp(Vector3Float vector) {
         return max(min(vector, Vector3Float.ONE.multiply(Element.MAX_EXTENT)), Vector3Float.ONE.multiply(Element.MIN_EXTENT));
     }
 

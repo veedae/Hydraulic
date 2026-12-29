@@ -26,7 +26,12 @@ public class VanillaPackProviderMixin {
             "/assets/minecraft/textures/item/", // Used for icons
             "/assets/minecraft/textures/particle/", // Used for particles that look like vanilla ones
             "/assets/minecraft/textures/colormap/", // Used to resolve item tints
-            "/net/minecraft/client/particle/" // Used to run the particles of mods
+            "/net/minecraft/client/particle/", // Used to run the particles of mods
+            "/net/minecraft/client/animation/", // The rest is used to run what draws the blocks of mods
+            "/net/minecraft/client/model/",
+            "/net/minecraft/client/renderer/",
+            "/net/minecraft/client/resources/model/",
+            "/com/mojang/blaze3d/vertex/"
     );
 
     /**

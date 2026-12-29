@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -34,6 +35,7 @@ import org.geysermc.hydraulic.pack.context.PackEventContext;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.pack.context.PackPreProcessContext;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
+import org.geysermc.hydraulic.renderer.BlockRenderers;
 import org.geysermc.hydraulic.util.ImageUtil;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.geysermc.pack.bedrock.resource.Blocks;
@@ -41,6 +43,7 @@ import org.geysermc.pack.bedrock.resource.Sounds;
 import org.geysermc.pack.converter.pipeline.AssetConverters;
 import org.geysermc.pack.converter.pipeline.ConverterPipeline;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import team.unnamed.creative.ResourcePack;
 import team.unnamed.creative.item.ReferenceItemModel;
 
@@ -63,6 +66,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     private final Map<Block, BlockVisuals> visuals = new HashMap<>();
     // Only has the items that are shown in 3D and don't look like the block they place
     private final Map<Item, BlockVisual> itemVisuals = new HashMap<>();
+    private BlockRenderers renderers;
 
     public BlockPackModule() {
         this.listenOn(GeyserDefineCustomBlocksEvent.class, this::onDefineCustomBlocks);
@@ -77,7 +81,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
             definitions.put(blockState.key().toString(), new StateDefinition(blockState));
         }
 
-        BlockModelConverter converter = new BlockModelConverter(context);
+        BlockModelConverter converter = new BlockModelConverter(context, this.renderers(context));
         this.converters.put(context.mod().id(), converter);
         for (Block block : context.registryValues(BuiltInRegistries.BLOCK)) {
             Identifier blockLocation = BuiltInRegistries.BLOCK.getKey(block);
@@ -92,6 +96,26 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         for (Item item : context.registryValues(BuiltInRegistries.ITEM)) {
             convertItem(context, converter, item);
         }
+    }
+
+    /**
+     * Gets what draws the blocks of a mod that aren't only shown with models.
+     */
+    @Nullable
+    private BlockRenderers renderers(@NotNull PackPreProcessContext<BlockPackModule> context) {
+        if (context.mod().origin().isEmpty() || context.registryValues(BuiltInRegistries.BLOCK).stream().noneMatch(EntityBlock.class::isInstance)) {
+            return null;
+        }
+
+        try {
+            if (this.renderers == null) {
+                this.renderers = new BlockRenderers(context.hydraulic());
+            }
+            this.renderers.add(context.mod(), context.logger());
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            context.logger().error("Could not find out what draws the blocks of {}", context.mod().id(), e);
+        }
+        return this.renderers;
     }
 
     private void convertItem(@NotNull PackPreProcessContext<BlockPackModule> context, @NotNull BlockModelConverter converter, @NotNull Item item) {
