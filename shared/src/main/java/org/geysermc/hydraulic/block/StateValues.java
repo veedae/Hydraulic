@@ -8,10 +8,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * A value for every state of a block, narrowed down to the properties that change it.
@@ -93,14 +96,14 @@ public final class StateValues<T> {
     /**
      * Gets every value that isn't the default state's.
      *
-     * @return the values, by the Molang condition for the states that have them
+     * @return the values, by the Molang condition for the states that have them. The same value can have multiple conditions
      */
     @NotNull
     public Map<String, T> overrides() {
         Map<String, T> overrides = new LinkedHashMap<>();
-        for (BlockState state : this.distinctStates) {
-            if (!get(state).equals(defaultValue())) {
-                overrides.put(condition(state), get(state));
+        for (StateGroup<T> group : groups()) {
+            if (!group.value().equals(defaultValue())) {
+                overrides.put(group.condition(), group.value());
             }
         }
 
@@ -115,18 +118,47 @@ public final class StateValues<T> {
      */
     @Nullable
     public String conditionFor(@NotNull T value) {
-        List<String> matching = new ArrayList<>();
-        List<String> others = new ArrayList<>();
-        for (BlockState state : this.distinctStates) {
-            (get(state).equals(value) ? matching : others).add("(" + condition(state) + ")");
+        if (this.properties.isEmpty()) {
+            return null;
         }
 
-        if (others.isEmpty()) {
-            return null;
+        List<String> matching = new ArrayList<>();
+        List<String> others = new ArrayList<>();
+        for (StateGroup<T> group : groups()) {
+            (group.value().equals(value) ? matching : others).add("(" + group.condition() + ")");
         }
 
         // Use whichever is shorter
         return others.size() < matching.size() ? "!(" + String.join(" || ", others) + ")" : String.join(" || ", matching);
+    }
+
+    /**
+     * Combines the states that have the same value into groups with a simple condition. The client is sent every
+     * condition and checks it for every state, which is a lot for blocks like walls otherwise.
+     */
+    private List<StateGroup<T>> groups() {
+        List<StateGroup<T>> groups = this.distinctStates.stream().map(state -> StateGroup.of(state, this.properties, get(state))).toList();
+        int count;
+        do {
+            count = groups.size();
+            for (Property<?> property : this.properties) {
+                groups = merge(groups, property);
+            }
+        } while (groups.size() < count);
+
+        return groups;
+    }
+
+    /**
+     * Merges groups where nothing but the values of the given property is different.
+     */
+    private static <T> List<StateGroup<T>> merge(List<StateGroup<T>> groups, Property<?> property) {
+        Map<StateGroup<T>, Set<Comparable<?>>> merged = new LinkedHashMap<>();
+        for (StateGroup<T> group : groups) {
+            merged.computeIfAbsent(group.with(property, Set.of()), key -> new HashSet<>()).addAll(group.properties().get(property));
+        }
+
+        return merged.entrySet().stream().map(entry -> entry.getKey().with(property, entry.getValue())).toList();
     }
 
     /**
@@ -146,10 +178,6 @@ public final class StateValues<T> {
         return reduced;
     }
 
-    private String condition(BlockState state) {
-        return String.join(" && ", this.properties.stream().map(property -> BlockProperties.condition(property, state)).toList());
-    }
-
     private boolean changesValue(Property<?> property) {
         return this.values.entrySet().stream()
                 .anyMatch(entry -> !entry.getValue().equals(get(copy(property, this.defaultState, entry.getKey()))));
@@ -157,5 +185,32 @@ public final class StateValues<T> {
 
     private static <V extends Comparable<V>> BlockState copy(Property<V> property, BlockState from, BlockState to) {
         return to.setValue(property, from.getValue(property));
+    }
+
+    /**
+     * States that have the same value.
+     *
+     * @param properties the values each property can have in these states. They have every combination of those
+     * @param value the value
+     */
+    private record StateGroup<T>(@NotNull Map<Property<?>, Set<Comparable<?>>> properties, @NotNull T value) {
+        private static <T> StateGroup<T> of(BlockState state, List<Property<?>> properties, T value) {
+            Map<Property<?>, Set<Comparable<?>>> values = new LinkedHashMap<>();
+            properties.forEach(property -> values.put(property, Set.of(state.getValue(property))));
+            return new StateGroup<>(values, value);
+        }
+
+        private StateGroup<T> with(Property<?> property, Set<Comparable<?>> values) {
+            Map<Property<?>, Set<Comparable<?>>> properties = new LinkedHashMap<>(this.properties);
+            properties.put(property, values);
+            return new StateGroup<>(properties, this.value);
+        }
+
+        private String condition() {
+            return this.properties.entrySet().stream()
+                    .filter(entry -> entry.getValue().size() < entry.getKey().getPossibleValues().size())
+                    .map(entry -> BlockProperties.condition(entry.getKey(), entry.getValue()))
+                    .collect(Collectors.joining(" && "));
+        }
     }
 }
