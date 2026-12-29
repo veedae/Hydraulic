@@ -45,7 +45,7 @@ public abstract class CallScannerMixin {
     private static final int MAX_DEPTH = 4;
 
     @Unique
-    private static final String PARTICLE_TYPES = "Lnet/minecraft/core/particles/";
+    private static final String PARTICLE_TYPE = "ParticleType";
 
     @Unique
     private int helpers;
@@ -113,14 +113,31 @@ public abstract class CallScannerMixin {
 
     /**
      * Keeps the fields that hold particle types, rather than replacing them with how the type was created.
+     * This includes suppliers and collections of them, which are only told apart by their generics.
      * Mods can create them before registering them, so nothing would tell them apart.
      */
     @ModifyReturnValue(method = "staticField", at = @At("RETURN"))
     private Value keepParticleType(Value value, String owner, String name) {
-        ClassNode type = value instanceof Value.Field ? null : this.resolveClass(owner);
-        boolean isParticleType = type != null && type.fields.stream()
-                .anyMatch(field -> field.name.equals(name) && field.desc.startsWith(PARTICLE_TYPES));
-        return isParticleType ? new Value.Field(owner, name) : value;
+        return this.holdsParticleTypes(owner, name) ? new Value.Field(owner, name) : value;
+    }
+
+    @Unique
+    private boolean holdsParticleTypes(String owner, String name) {
+        ClassNode type = this.resolveClass(owner);
+        return type != null && type.fields.stream()
+                .anyMatch(field -> field.name.equals(name) && (field.signature == null ? field.desc : field.signature).contains(PARTICLE_TYPE));
+    }
+
+    /**
+     * Remembers which collection a particle type is in, for mods that have their own kind of these.
+     */
+    @Inject(method = "step", at = @At("HEAD"), cancellable = true)
+    private void readFromCollection(AbstractInsnNode instruction, Deque<Value> stack, Value[] locals, Map<String, Value> fieldsOut, CallbackInfo ci) {
+        if (instruction.getOpcode() == Opcodes.GETFIELD && stack.peek() instanceof Value.Field(String owner, String name) && this.holdsParticleTypes(owner, name)) {
+            FieldInsnNode field = (FieldInsnNode) instruction;
+            stack.push(new Value.InstanceField(stack.pop(), field.owner, field.name));
+            ci.cancel();
+        }
     }
 
     /**
