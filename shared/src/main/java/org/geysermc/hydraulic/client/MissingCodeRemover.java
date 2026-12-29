@@ -1,8 +1,5 @@
-package org.geysermc.hydraulic.entity.layer;
+package org.geysermc.hydraulic.client;
 
-import org.geysermc.hydraulic.entity.layer.geom.LayerDefinition;
-import org.geysermc.hydraulic.entity.layer.geom.MeshDefinition;
-import org.geysermc.hydraulic.entity.vanilla.VanillaModels;
 import org.jetbrains.annotations.NotNull;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.Handle;
@@ -18,20 +15,17 @@ import java.util.Set;
 /**
  * Takes out what a class can't do on a server, so that the rest of it still runs. Calls to classes that are missing
  * return null or zero, and a class extending one that is missing only keeps its static members. Any other mention of
- * a missing class is left for {@link LayerClassLoader} to rename.
+ * a missing class is left for {@link ClientClassLoader} to rename.
  */
 final class MissingCodeRemover extends ClassVisitor {
     static final int API = Opcodes.ASM9;
 
-    private static final Handle VANILLA_FACTORY = new Handle(Opcodes.H_INVOKESTATIC, Type.getInternalName(VanillaFactories.class), "bootstrap",
-            "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;)Ljava/lang/invoke/CallSite;", false);
-
-    private final LayerClassLoader loader;
+    private final ClientClassLoader loader;
     private final Remapper remapper;
     private final Set<String> methods = new HashSet<>();
     private boolean onlyStatic;
 
-    MissingCodeRemover(@NotNull ClassVisitor next, @NotNull LayerClassLoader loader, @NotNull Remapper remapper) {
+    MissingCodeRemover(@NotNull ClassVisitor next, @NotNull ClientClassLoader loader, @NotNull Remapper remapper) {
         super(API, next);
         this.loader = loader;
         this.remapper = remapper;
@@ -41,7 +35,7 @@ final class MissingCodeRemover extends ClassVisitor {
     public void visit(int version, int access, String name, String signature, String superName, String[] interfaces) {
         this.onlyStatic = this.loader.isMissing(superName);
         String[] present = Arrays.stream(interfaces).filter(type -> !this.loader.isMissing(type)).toArray(String[]::new);
-        super.visit(version, access, name, null, this.onlyStatic ? LayerClassLoader.OBJECT : superName, this.onlyStatic ? null : present);
+        super.visit(version, access, name, null, this.onlyStatic ? ClientClassLoader.OBJECT : superName, this.onlyStatic ? null : present);
     }
 
     @Override
@@ -60,13 +54,16 @@ final class MissingCodeRemover extends ClassVisitor {
     }
 
     // Missing classes are only renamed in the classes the loader adapts, so members of others that mention one can't be found
-    private boolean isUsable(String owner, Type member) {
+    private boolean isUsable(String owner, String name, Type member) {
         if (this.loader.isMissing(owner)) {
             return false;
         }
 
         String descriptor = member.getDescriptor();
-        return descriptor.equals(this.remapper.mapDesc(descriptor)) || LayerClassLoader.isGeometry(owner) || this.loader.adapts(owner);
+        String mapped = this.remapper.mapDesc(descriptor);
+        return this.loader.isReplaced(owner)
+                ? this.loader.hasMember(owner, name, mapped)
+                : descriptor.equals(mapped) || this.loader.adapts(owner);
     }
 
     private final class Code extends MethodVisitor {
@@ -76,16 +73,16 @@ final class MissingCodeRemover extends ClassVisitor {
 
         @Override
         public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean isInterface) {
-            if (MissingCodeRemover.this.isUsable(owner, Type.getMethodType(descriptor))) {
+            if (MissingCodeRemover.this.isUsable(owner, name, Type.getMethodType(descriptor))) {
                 super.visitMethodInsn(opcode, owner, name, descriptor, isInterface);
                 return;
             }
 
             Type returned = Type.getReturnType(descriptor);
-            String returnedType = returned.getSort() == Type.OBJECT ? LayerClassLoader.replacement(returned.getInternalName()) : null;
-            if (opcode == Opcodes.INVOKESTATIC && VanillaModels.isModelClass(owner)
-                    && (Type.getInternalName(MeshDefinition.class).equals(returnedType) || Type.getInternalName(LayerDefinition.class).equals(returnedType))) {
-                super.visitInvokeDynamicInsn(name, descriptor, VANILLA_FACTORY, owner);
+            String returnedType = returned.getSort() == Type.OBJECT ? MissingCodeRemover.this.loader.replacement(returned.getInternalName()) : null;
+            Handle factory = opcode == Opcodes.INVOKESTATIC ? MissingCodeRemover.this.loader.factory(owner, returnedType) : null;
+            if (factory != null) {
+                super.visitInvokeDynamicInsn(name, descriptor, factory, owner);
                 return;
             }
 
@@ -116,7 +113,7 @@ final class MissingCodeRemover extends ClassVisitor {
 
         @Override
         public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
-            if (MissingCodeRemover.this.isUsable(owner, Type.getType(descriptor))) {
+            if (MissingCodeRemover.this.isUsable(owner, name, Type.getType(descriptor))) {
                 super.visitFieldInsn(opcode, owner, name, descriptor);
                 return;
             }

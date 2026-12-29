@@ -44,7 +44,7 @@ public final class LayerBuilder {
             case Value.Literal(Object literal) -> literal;
             case Value.StaticCall(String owner, String method, List<Value> args) -> this.call(owner, method, args);
             case Value.InstanceCall(String owner, String method, Value receiver, List<Value> args) when LayerClassLoader.isGeometry(owner) ->
-                    this.invoke(LayerClassLoader.replacement(owner), method, this.evaluate(receiver), this.evaluateAll(args));
+                    this.invoke(LayerClassLoader.geometry(owner), method, this.evaluate(receiver), this.evaluateAll(args));
             case Value.Lambda lambda when lambda.implOwner() != null && lambda.implStatic() ->
                     this.call(lambda.implOwner(), lambda.implMethod(), lambda.captures());
             // A definition or supplier that was passed on
@@ -65,7 +65,7 @@ public final class LayerBuilder {
         if (VanillaModels.isModelClass(owner)) {
             return VanillaFactories.create(owner, method, LayerDefinition.class, this.evaluateAll(args));
         }
-        return this.invoke(LayerClassLoader.replacement(owner), method, null, this.evaluateAll(args));
+        return this.invoke(LayerClassLoader.geometry(owner), method, null, this.evaluateAll(args));
     }
 
     private Object invoke(String owner, String name, Object receiver, Object[] args) throws ReflectiveOperationException {
