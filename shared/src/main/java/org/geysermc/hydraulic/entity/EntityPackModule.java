@@ -95,7 +95,7 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
             context.logger().info("Found entity {} with {} texture(s): {}", entity.id(), entity.textures().size(), entity.textures());
         }
 
-        scanner.entityClasses().forEach(CustomEntityTypes::remember);
+        scanner.entityClasses().forEach(EntityClasses::remember);
 
         this.geckoLib.preProcess(context.mod().id(), scanner.geckoLibEntities(), context.logger());
         this.sprites.preProcess(context.mod().id(), scanner.spriteEntities());
@@ -328,7 +328,7 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
     private void onDefineEntities(PackEventContext<GeyserDefineEntitiesEvent, EntityPackModule> context) {
         for (CustomEntity entity : this.entities.getOrDefault(context.mod().id(), List.of())) {
             context.event().register(CustomEntityDefinition.of(entity.id().toString()));
-            context.logger().debug("Registered custom entity {} (mob: {})", entity.id(), CustomEntityTypes.isMob(entity.id()));
+            context.logger().debug("Registered custom entity {}", entity.id());
         }
 
         this.geckoLib.defineEntities(context.mod().id(), context.event(), context.logger());

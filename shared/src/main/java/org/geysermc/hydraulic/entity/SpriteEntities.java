@@ -2,6 +2,7 @@ package org.geysermc.hydraulic.entity;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
 import org.geysermc.geyser.api.entity.custom.CustomEntityDefinition;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineEntitiesEvent;
 import org.geysermc.hydraulic.item.ItemIcon;
@@ -92,8 +93,10 @@ final class SpriteEntities {
     // Everything here is what Bedrock itself draws snowballs with
     @NotNull
     private static Description sprite(@NotNull SpriteEntity sprite, @NotNull String texture) {
+        // The geometry is twice the size of a snowball, which Geyser makes up for when it throws them itself
+        boolean thrown = ThrowableItemProjectile.class.isAssignableFrom(EntityClasses.of(sprite.id()));
         Scripts scripts = new Scripts();
-        scripts.scale(Float.toString(sprite.scale()));
+        scripts.scale(Float.toString(thrown ? sprite.scale() : sprite.scale() / 2));
         scripts.animate(List.of(Map.of(BILLBOARD, "1")));
 
         Description description = new Description();

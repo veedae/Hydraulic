@@ -1,23 +1,16 @@
 package org.geysermc.hydraulic.entity;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.entity.Mob;
 import org.geysermc.geyser.api.util.Identifier;
 import org.geysermc.geyser.entity.BedrockEntityDefinition;
 import org.geysermc.geyser.entity.EntityTypeDefinition;
 import org.geysermc.geyser.entity.GeyserEntityType;
-import org.geysermc.geyser.entity.VanillaEntities;
-import org.geysermc.geyser.entity.VanillaEntityType;
 import org.geysermc.geyser.entity.type.Entity;
-import org.geysermc.geyser.entity.type.living.MobEntity;
 import org.geysermc.geyser.registry.Registries;
 import org.geysermc.mcprotocollib.protocol.data.game.entity.type.EntityType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,7 +27,6 @@ public final class CustomEntityTypes {
     // Geyser looks definitions up by the MCPL type, which every custom type shares, so ours are kept here
     private static final Map<GeyserEntityType, EntityTypeDefinition<?>> DEFINITIONS = new ConcurrentHashMap<>();
     private static final Map<Spawn, Integer> SPAWNS = new ConcurrentHashMap<>();
-    private static final Map<net.minecraft.resources.Identifier, String> CLASSES = new ConcurrentHashMap<>();
 
     public static boolean isCustom(int javaTypeId) {
         return javaTypeId >= VANILLA_TYPE_COUNT;
@@ -49,7 +41,6 @@ public final class CustomEntityTypes {
     }
 
     @Nullable
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private static GeyserEntityType define(net.minecraft.resources.Identifier key, net.minecraft.world.entity.EntityType<?> type) {
         Identifier identifier = Identifier.of(key.toString());
         BedrockEntityDefinition bedrock = Registries.BEDROCK_ENTITY_DEFINITIONS.get(identifier);
@@ -57,16 +48,9 @@ public final class CustomEntityTypes {
             return null;
         }
 
-        GeyserEntityType geyserType = new GeyserEntityType(identifier, PLACEHOLDER);
-
-        // Mobs move and turn the way vanilla's do, rather than snapping to every packet the server sends. Just
-        // use a giant as it's a mob entity
-        boolean mob = isMob(key);
-        // Pad with nulls so Geyser quietly skips the metadata ids mods add
-        List translators = new ArrayList<>(mob ? VanillaEntities.GIANT.translators() : List.of());
-        translators.addAll(Collections.nCopies(255 - translators.size(), null));
-        DEFINITIONS.putIfAbsent(geyserType, new VanillaEntityType<>(mob ? MobEntity::new : Entity::new, geyserType, type.getWidth(), type.getHeight(), 0f, bedrock, translators));
-
+        VanillaCounterpart<?> counterpart = VanillaCounterpart.of(EntityClasses.of(key));
+        GeyserEntityType geyserType = new GeyserEntityType(identifier, counterpart.type().entityType().mcpl());
+        DEFINITIONS.putIfAbsent(geyserType, counterpart.define(geyserType, type.getWidth(), type.getHeight(), bedrock));
         return geyserType;
     }
 
@@ -82,26 +66,13 @@ public final class CustomEntityTypes {
     }
 
     /**
-     * Remembers the class a custom entity type creates, as found when scanning its mod.
+     * Checks whether Geyser defines an entity as one of ours.
      *
-     * @param type the entity type
-     * @param entityClass the name of the class its entities are made from
+     * @param entity the entity
+     * @return whether it does
      */
-    public static void remember(@NotNull net.minecraft.resources.Identifier type, @NotNull String entityClass) {
-        CLASSES.put(type, entityClass.replace('/', '.'));
-    }
-
-    static boolean isMob(@NotNull net.minecraft.resources.Identifier type) {
-        String entityClass = CLASSES.get(type);
-        if (entityClass == null) {
-            return false;
-        }
-
-        try {
-            return Mob.class.isAssignableFrom(Class.forName(entityClass, false, CustomEntityTypes.class.getClassLoader()));
-        } catch (ClassNotFoundException | LinkageError e) {
-            return false;
-        }
+    public static boolean isCustom(@NotNull Entity entity) {
+        return DEFINITIONS.containsKey(entity.getJavaDefinition().type());
     }
 
     /**
