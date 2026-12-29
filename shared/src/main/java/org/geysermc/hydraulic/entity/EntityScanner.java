@@ -336,8 +336,11 @@ public final class EntityScanner {
         Summary constructor = binding == null ? null : vm.summarize(binding.modelClass(), "<init>", null);
         Summary setupAnim = binding == null ? null : vm.summarize(binding.modelClass(), "setupAnim", null);
         if (binding != null && (constructor == null || setupAnim == null)) {
-            constructor = VanillaModels.get().constructor(binding.modelClass());
-            setupAnim = VanillaModels.get().setupAnim(binding.modelClass());
+            // Mods' models can leave animating them to the vanilla model they extend
+            VanillaModels models = VanillaModels.get();
+            String vanilla = VanillaModels.superclass(binding.modelClass(), this.context.classLoader(), name -> models.setupAnim(name) != null);
+            constructor = constructor == null && vanilla != null ? models.constructor(vanilla) : constructor;
+            setupAnim = setupAnim == null && vanilla != null ? models.setupAnim(vanilla) : setupAnim;
         }
 
         if (constructor == null || setupAnim == null) {

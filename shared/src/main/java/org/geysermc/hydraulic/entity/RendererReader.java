@@ -11,11 +11,6 @@ import org.geysermc.hydraulic.entity.vanilla.VanillaModels;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.lang.classfile.ClassFile;
-import java.lang.classfile.constantpool.ClassEntry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -200,16 +195,7 @@ public final class RendererReader {
 
     @Nullable
     private String vanillaSuperclass(@NotNull String rendererClass) {
-        String name = rendererClass.replace('.', '/');
-        while (name != null && !VanillaModels.get().isRenderer(name)) {
-            try (InputStream in = this.context.classLoader().getResourceAsStream(name + ".class")) {
-                name = in == null ? null : ClassFile.of().parse(in.readAllBytes()).superclass().map(ClassEntry::asInternalName).orElse(null);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
-
-        return name;
+        return VanillaModels.superclass(rendererClass, this.context.classLoader(), VanillaModels.get()::isRenderer);
     }
 
     /**
