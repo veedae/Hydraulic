@@ -55,6 +55,7 @@ public final class EntityScanner {
     private final Logger logger;
     private final Collection<String> textures;
     private final List<GeckoLibEntity> geckoLibEntities = new ArrayList<>();
+    private final List<SpriteEntity> spriteEntities = new ArrayList<>();
     private final Map<Identifier, String> entityClasses = new HashMap<>();
 
     public EntityScanner(@NotNull ConduitContext context, @NotNull Logger logger) {
@@ -82,6 +83,7 @@ public final class EntityScanner {
     @NotNull
     public List<CustomEntity> scan(@NotNull ModelLayerRegistryInfo layerInfo, @NotNull EntityRendererRegistryInfo rendererInfo) {
         this.geckoLibEntities.clear();
+        this.spriteEntities.clear();
         this.entityClasses.clear();
         VirtualMachine vm = VirtualMachineFactory.create(this.context).await();
         RenderStateDefaults defaults = RenderStateDefaults.of(this.context, vm);
@@ -176,6 +178,12 @@ public final class EntityScanner {
                     model = VanillaModels.get().location(binding.namespace(), binding.path(), binding.layer());
                 }
 
+                SpriteEntity sprite = model != null || renderer.summary() == null ? null : SpriteEntity.read(vm, id, renderer.entityClass(), renderer.summary());
+                if (sprite != null) {
+                    this.spriteEntities.add(sprite);
+                    continue;
+                }
+
                 if (model == null) {
                     this.logger.debug("Could not find the model layer {} draws {} with", renderer.entityClass(), id);
                     continue;
@@ -213,6 +221,16 @@ public final class EntityScanner {
     @NotNull
     public List<GeckoLibEntity> geckoLibEntities() {
         return this.geckoLibEntities;
+    }
+
+    /**
+     * Gets the entities the last scan found drawn without a model, which {@link #scan} leaves out.
+     *
+     * @return the entities
+     */
+    @NotNull
+    List<SpriteEntity> spriteEntities() {
+        return this.spriteEntities;
     }
 
     @Nullable

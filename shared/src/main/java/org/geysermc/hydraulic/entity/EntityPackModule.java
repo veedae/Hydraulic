@@ -63,6 +63,7 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
 
     private final Map<String, List<CustomEntity>> entities = new HashMap<>();
     private final GeckoLibEntities geckoLib = new GeckoLibEntities();
+    private final SpriteEntities sprites = new SpriteEntities();
     private final PropertySync sync = new PropertySync();
     private final AtomicBoolean ticking = new AtomicBoolean();
 
@@ -97,13 +98,17 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
         scanner.entityClasses().forEach(CustomEntityTypes::remember);
 
         this.geckoLib.preProcess(context.mod().id(), scanner.geckoLibEntities(), context.logger());
+        this.sprites.preProcess(context.mod().id(), scanner.spriteEntities());
     }
 
     private void postProcess(@NotNull PackPostProcessContext<EntityPackModule> context) {
         this.geckoLib.postProcess(context.mod().id(), context.bedrockResourcePack(), texture -> bedrockTexture(context, texture), context.logger());
 
+        this.sprites.postProcess(context);
+
         List<CustomEntity> entities = this.entities.get(context.mod().id());
         List<String> ids = new ArrayList<>(this.geckoLib.ids(context.mod().id()));
+        ids.addAll(this.sprites.ids(context.mod().id()));
         if (entities != null) {
             entities.forEach(entity -> ids.add(entity.id().toString()));
         }
@@ -327,6 +332,7 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
         }
 
         this.geckoLib.defineEntities(context.mod().id(), context.event(), context.logger());
+        this.sprites.defineEntities(context.mod().id(), context.event());
     }
 
     private static void silenceClientSounds(@NotNull BedrockResourcePack pack, @NotNull List<String> ids) {
