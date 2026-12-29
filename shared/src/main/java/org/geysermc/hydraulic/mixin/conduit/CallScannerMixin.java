@@ -1,5 +1,6 @@
 package org.geysermc.hydraulic.mixin.conduit;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -26,6 +27,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -95,6 +97,18 @@ public abstract class CallScannerMixin {
     )
     private boolean callsHeldLambda(MethodNode method, Operation<Boolean> original) {
         return original.call(method) && HeldLambdas.areCalledBy(method, this::resolveClass);
+    }
+
+    /**
+     * Includes the static initializers that register something themselves, which some mods run by loading the class.
+     */
+    @ModifyExpressionValue(
+            method = "scanClass",
+            at = @At(value = "INVOKE", target = "Ljava/lang/String;equals(Ljava/lang/Object;)Z")
+    )
+    private boolean skipInitializer(boolean isInitializer, @Local MethodNode method) {
+        return isInitializer && Arrays.stream(method.instructions.toArray())
+                .noneMatch(instruction -> instruction instanceof MethodInsnNode call && this.predicate.matches(call.owner, call.name, call.desc));
     }
 
     /**
