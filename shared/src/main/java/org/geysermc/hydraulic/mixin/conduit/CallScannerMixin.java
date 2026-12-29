@@ -19,11 +19,13 @@ import org.geysermc.hydraulic.entity.conduit.HeldLambdas;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -32,6 +34,21 @@ import java.util.Map;
  */
 @Mixin(value = CallScanner.class, remap = false)
 public abstract class CallScannerMixin {
+    /**
+     * How many helpers calling each other are followed, the same as Conduit does to find what a static method registers.
+     */
+    @Unique
+    private static final int MAX_HELPERS = 4;
+
+    @Unique
+    private int helpers;
+
+    /**
+     * What the constructors of the objects whose fields were read do, by object as comparing what they were created with can be slow.
+     */
+    @Unique
+    private final Map<Value.Constructed, Summary> constructors = new IdentityHashMap<>();
+
     @Shadow
     @Final
     private ConduitClassLoader loader;
@@ -71,7 +88,8 @@ public abstract class CallScannerMixin {
         }
 
         FieldInsnNode field = (FieldInsnNode) instruction;
-        Summary constructor = new Summarizer(this.loader, this.opaque).summarize(constructed.className(), "<init>", null, constructed.args());
+        Summary constructor = this.constructors.computeIfAbsent(constructed,
+                _ -> new Summarizer(this.loader, this.opaque).summarize(constructed.className(), "<init>", null, constructed.args()));
         Value value = constructor == null ? null : constructor.assigned(new Value.This(), field.name);
         if (value != null) {
             stack.pop();
@@ -90,8 +108,13 @@ public abstract class CallScannerMixin {
     private void followHelper(Deque<Value> stack, Object value, Operation<Void> original, @Local(argsOnly = true) AbstractInsnNode instruction) {
         Value returned = null;
         if (instruction instanceof MethodInsnNode method && value instanceof Value.InstanceCall(String owner, String name, Value.Unknown(String receiver), List<Value> args)
-                && receiver.equals("this")) {
-            returned = this.evaluate(owner, name, method.desc, null, args);
+                && receiver.equals("this") && this.helpers < MAX_HELPERS) {
+            this.helpers++;
+            try {
+                returned = this.evaluate(owner, name, method.desc, null, args);
+            } finally {
+                this.helpers--;
+            }
         }
 
         original.call(stack, returned == null ? value : returned);
