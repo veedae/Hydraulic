@@ -18,7 +18,9 @@
     "creative.MetadataSerializerMixin",
     "creative.MinecraftResourcePackReaderImplMixin",
     "creative.ModelSerializerMixin",
+    "geyser.AgeableEntityMixin",
     "geyser.ClientboundAddEntityPacketMixin",
+    "geyser.EntityUtilsMixin",
     "geyser.ItemTranslatorMixin",
     "geyser.JavaAddEntityTranslatorMixin",
     "geyser.MinecraftTypesMixin"

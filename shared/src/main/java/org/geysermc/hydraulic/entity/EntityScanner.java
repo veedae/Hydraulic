@@ -1,6 +1,7 @@
 package org.geysermc.hydraulic.entity;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import org.geysermc.conduit.ConduitContext;
 import org.geysermc.conduit.Conduits;
 import org.geysermc.conduit.Summary;
@@ -191,9 +192,10 @@ public final class EntityScanner {
 
                 Summary extract = renderer.summary() == null ? null : renderer.summary().extract();
                 int reserved = renderer.textures().size() > 1 ? 1 : 0;
+                float turn = AbstractBoat.class.isAssignableFrom(EntityClasses.load(renderer.entityClass())) ? RendererPose.BOAT_TURN : 0;
                 RendererPose pose = renderer.summary() == null || renderer.summary().pose() == null
                         ? new RendererPose(model, Map.of())
-                        : RendererPose.of(id, model, renderer.summary().pose(), renderer.summary().living(), 0);
+                        : RendererPose.of(id, model, renderer.summary().pose(), renderer.summary().living(), turn);
                 CompiledAnimation animation = this.animation(vm, renderer, binding, model, pose, reserved, defaults);
                 entities.add(new CustomEntity(id, pose.model(), renderer.textures(), binding, animation, this.texture(id, renderer, extract),
                         animation == null || renderer.entityClass() == null ? List.of() : clientCalls(vm, renderer.entityClass()))
