@@ -53,6 +53,10 @@ public abstract class ServerPlayerMixin {
         original.call(menu, shown == null ? synchronizer : shown);
         if (shown == null) {
             hydraulic$closeLater(player, menu);
+        } else if (((AbstractContainerMenuAccessor) menu).hydraulic$synchronizer() != shown) {
+            // Some menus always use their own, which only works with the mod's screen
+            ((AbstractContainerMenuAccessor) menu).hydraulic$setSynchronizer(shown);
+            menu.sendAllDataToRemote();
         }
     }
 
