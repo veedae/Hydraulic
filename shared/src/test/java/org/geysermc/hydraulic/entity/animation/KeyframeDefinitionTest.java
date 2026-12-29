@@ -84,7 +84,7 @@ class KeyframeDefinitionTest {
             }
         };
 
-        AnimationCompiler.CompiledAnimation animation = AnimationCompiler.compile("animation.test.setup", setupAnim,
+        AnimationCompiler.CompiledAnimation animation = AnimationCompiler.compile("animation.test.setup", "hyd", setupAnim,
                 BoneMap.of(new Summary(null, List.of(), List.of()), model), 1f, Map.of(), resolver, LoggerFactory.getLogger("test")
         );
 

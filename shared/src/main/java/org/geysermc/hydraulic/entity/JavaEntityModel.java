@@ -18,6 +18,17 @@ import java.util.List;
 public record JavaEntityModel(String namespace, String path, String layer, int textureWidth, int textureHeight, List<Part> parts, float scale) {
 
     /**
+     * Scales the model about the point it stands on.
+     *
+     * @param factor how much larger it gets
+     * @return the scaled model
+     */
+    @NotNull
+    public JavaEntityModel scaled(float factor) {
+        return new JavaEntityModel(this.namespace, this.path, this.layer, this.textureWidth, this.textureHeight, this.parts, this.scale * factor);
+    }
+
+    /**
      * A part of a model, as a part definition adds it.
      *
      * @param name the part's name, unique among its siblings

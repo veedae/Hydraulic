@@ -1,6 +1,7 @@
 package org.geysermc.hydraulic.entity;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import org.geysermc.conduit.ConduitContext;
 import org.geysermc.conduit.Conduits;
@@ -50,6 +51,10 @@ public final class EntityScanner {
     private static final String CONSTRUCTOR = "<init>";
     private static final String RENDERER_PROVIDER = "net/minecraft/client/renderer/entity/EntityRendererProvider";
     private static final String DEFAULT_LAYER = "main";
+    private static final String VARIABLES = "hyd";
+    private static final String BABY = "baby";
+    // How large Geyser makes the babies of modded entities
+    private static final float BABY_SCALE = 0.5f;
     private static final Summary NOTHING = new Summary(null, List.of(), List.of());
     private static final String IS_CLIENT_SIDE = "isClientSide";
     private static final Set<String> STATE_CALLS = Set.of("start", "startIfStopped", "animateWhen", "stop", "fastForward");
@@ -136,12 +141,8 @@ public final class EntityScanner {
                 }
 
                 JavaEntityModel model = binding != null
-                        ? layers.get(layerKey(binding.namespace(), binding.path(), binding.layer()))
+                        ? model(binding, layers)
                         : layers.get(layerKey(id.getNamespace(), id.getPath(), DEFAULT_LAYER));
-
-                if (model == null && binding != null) {
-                    model = VanillaModels.get().location(binding.namespace(), binding.path(), binding.layer());
-                }
 
                 SpriteEntity sprite = model != null || renderer.summary() == null ? null : SpriteEntity.read(vm, id, renderer.entityClass(), renderer.summary());
                 if (sprite != null) {
@@ -154,16 +155,22 @@ public final class EntityScanner {
                     continue;
                 }
 
+                ModelBinding babyBinding = pickModelBinding(renderer.babyBindings(), layers);
+                JavaEntityModel baby = babyBinding == null || babyBinding.equals(binding) || !AgeableMob.class.isAssignableFrom(EntityClasses.load(renderer.entityClass()))
+                        ? null
+                        : model(babyBinding, layers);
+
                 Summary extract = renderer.summary() == null ? null : renderer.summary().extract();
-                int reserved = renderer.textures().size() > 1 ? 1 : 0;
-                float turn = AbstractBoat.class.isAssignableFrom(EntityClasses.load(renderer.entityClass())) ? RendererPose.BOAT_TURN : 0;
-                RendererPose pose = renderer.summary() == null || renderer.summary().pose() == null
-                        ? new RendererPose(model, Map.of())
-                        : RendererPose.of(id, model, renderer.summary().pose(), renderer.summary().living(), turn);
-                CompiledAnimation animation = this.animation(vm, renderer, binding, model, pose, reserved, defaults);
-                entities.add(new CustomEntity(id, pose.model(), renderer.textures(), binding, animation, this.texture(id, renderer, extract),
-                        animation == null || renderer.entityClass() == null ? List.of() : clientCalls(vm, renderer.entityClass()))
-                );
+                boolean living = renderer.summary() == null || renderer.summary().living();
+                StateProperties state = new StateProperties(id.getNamespace(), extract, renderer.textures().size() > 1 ? 1 : 0, defaults, living);
+                CustomEntity entity = this.entity(vm, renderer, binding, model, babyBinding, baby, state);
+                if (state.overLimit(entity.properties())) {
+                    this.logger.debug("{} needs {} properties, more than an entity may have, so some parts are left still", id, entity.properties().size());
+                    state.restrict(entity.properties());
+                    entity = this.entity(vm, renderer, binding, model, babyBinding, baby, state);
+                }
+
+                entities.add(entity);
             } catch (RuntimeException | LinkageError e) {
                 this.logger.warn("Could not convert {}", renderer.id(), e);
             }
@@ -272,19 +279,24 @@ public final class EntityScanner {
 
         if (!(trace.returned() instanceof Value.Constructed constructed)) {
             this.logger.debug("Renderer for {} is not constructed directly: {}", type.id(), trace.returned());
-            return new Renderer(type.id(), entityClass, null, null, textures, ModelBinding.of(this.context, List.of(trace.returned())));
+            return new Renderer(type.id(), entityClass, null, null, textures, ModelBinding.of(this.context, List.of(trace.returned())), List.of());
         }
 
         RendererSummary summary = new RendererReader(vm, this.context).read(constructed);
-        List<Value> sources = new ArrayList<>(summary.modelSources());
-        sources.add(constructed);
-        List<ModelBinding> bindings = ModelBinding.of(this.context, sources);
+        List<ModelBinding> bindings = this.bindings(summary, constructed, false);
         if (textures.isEmpty()) {
             textures = this.textures(type.id(), summary);
         }
 
         this.logger.debug("Renderer for {}: class={} textures={} models={}", type.id(), summary.rendererClass(), textures, bindings);
-        return new Renderer(type.id(), entityClass, constructed, summary, textures, bindings);
+        return new Renderer(type.id(), entityClass, constructed, summary, textures, bindings, this.bindings(summary, constructed, true));
+    }
+
+    @NotNull
+    private List<ModelBinding> bindings(@NotNull RendererSummary renderer, @NotNull Value.Constructed constructed, boolean baby) {
+        List<Value> sources = new ArrayList<>(renderer.modelSources(baby));
+        sources.add(constructed);
+        return ModelBinding.of(this.context, sources);
     }
 
     @NotNull
@@ -330,9 +342,45 @@ public final class EntityScanner {
     }
 
     @Nullable
-    private CompiledAnimation animation(@NotNull VirtualMachine vm, @NotNull Renderer renderer, @Nullable ModelBinding binding,
-                                        @NotNull JavaEntityModel model, @NotNull RendererPose pose, int reserved,
-                                        @NotNull RenderStateDefaults defaults) {
+    private static JavaEntityModel model(@NotNull ModelBinding binding, @NotNull Map<String, JavaEntityModel> layers) {
+        JavaEntityModel model = layers.get(layerKey(binding.namespace(), binding.path(), binding.layer()));
+        return model != null ? model : VanillaModels.get().location(binding.namespace(), binding.path(), binding.layer());
+    }
+
+    @NotNull
+    private CustomEntity entity(@NotNull VirtualMachine vm, @NotNull Renderer renderer, @Nullable ModelBinding binding, @NotNull JavaEntityModel model,
+                                @Nullable ModelBinding babyBinding, @Nullable JavaEntityModel babyModel, @NotNull StateProperties state) {
+        Identifier id = renderer.id();
+        RendererPose pose = pose(renderer, model);
+        CompiledAnimation animation = this.animation(vm, renderer, binding, model, pose, "", state);
+
+        CustomEntity.Baby baby = null;
+        if (babyModel != null) {
+            // Geyser makes babies smaller, which their own model already is
+            babyModel = babyModel.scaled(1 / BABY_SCALE);
+            RendererPose babyPose = pose(renderer, babyModel);
+            baby = new CustomEntity.Baby(babyPose.model(), this.animation(vm, renderer, babyBinding, babyModel, babyPose, BABY, state));
+        }
+
+        Summary extract = renderer.summary() == null ? null : renderer.summary().extract();
+        boolean animated = animation != null || baby != null && baby.animation() != null;
+        return new CustomEntity(id, pose.model(), renderer.textures(), binding, animation, baby, this.texture(id, renderer, extract),
+                !animated || renderer.entityClass() == null ? List.of() : clientCalls(vm, renderer.entityClass()));
+    }
+
+    @NotNull
+    private static RendererPose pose(@NotNull Renderer renderer, @NotNull JavaEntityModel model) {
+        if (renderer.summary() == null || renderer.summary().pose() == null) {
+            return new RendererPose(model, Map.of());
+        }
+
+        float turn = AbstractBoat.class.isAssignableFrom(EntityClasses.load(renderer.entityClass())) ? RendererPose.BOAT_TURN : 0;
+        return RendererPose.of(renderer.id(), model, renderer.summary().pose(), renderer.summary().living(), turn);
+    }
+
+    @Nullable
+    private CompiledAnimation animation(@NotNull VirtualMachine vm, @NotNull Renderer renderer, @Nullable ModelBinding binding, @NotNull JavaEntityModel model,
+                                        @NotNull RendererPose pose, @NotNull String suffix, @NotNull StateProperties state) {
         Identifier id = renderer.id();
         Summary constructor = binding == null ? null : vm.summarize(binding.modelClass(), "<init>", null);
         Summary setupAnim = binding == null ? null : vm.summarize(binding.modelClass(), "setupAnim", null);
@@ -353,20 +401,12 @@ public final class EntityScanner {
             setupAnim = VanillaModels.get().inlineSuperCall(setupAnim, "setupAnim");
         }
 
-        String name = "animation." + id.getNamespace() + "." + id.getPath().replace('/', '.') + ".setup";
+        String name = "animation." + id.getNamespace() + "." + id.getPath().replace('/', '.') + (suffix.isEmpty() ? "" : "." + suffix) + ".setup";
+        String variables = VARIABLES + suffix;
         BoneMap bones = BoneMap.of(constructor, model);
-        Summary extract = renderer.summary() == null ? null : renderer.summary().extract();
-        boolean living = renderer.summary() == null || renderer.summary().living();
-        StateProperties state = new StateProperties(id.getNamespace(), extract, reserved, defaults, living);
-        CompiledAnimation animation = AnimationCompiler.compile(name, setupAnim, bones, model.scale(), pose.channels(), state, this.logger);
-        if (animation != null && state.overLimit(animation.properties())) {
-            this.logger.debug("{} needs {} properties, more than an entity may have, so some parts are left still", id, animation.properties().size());
-            state.restrict(animation.properties());
-            animation = AnimationCompiler.compile(name, setupAnim, bones, model.scale(), pose.channels(), state, this.logger);
-        }
-
-        if (animation == null && living) {
-            animation = AnimationCompiler.compile(name, VanillaWalk.setupAnim(model), bones, model.scale(), Map.of(), state, this.logger);
+        CompiledAnimation animation = AnimationCompiler.compile(name, variables, setupAnim, bones, model.scale(), pose.channels(), state, this.logger);
+        if (animation == null && (renderer.summary() == null || renderer.summary().living())) {
+            animation = AnimationCompiler.compile(name, variables, VanillaWalk.setupAnim(model), bones, model.scale(), Map.of(), state, this.logger);
         }
 
         return animation;
@@ -422,7 +462,8 @@ public final class EntityScanner {
     }
 
     private record Renderer(@NotNull Identifier id, @Nullable String entityClass, @Nullable Value.Constructed constructed,
-                            @Nullable RendererSummary summary, @NotNull List<String> textures, @NotNull List<ModelBinding> bindings
+                            @Nullable RendererSummary summary, @NotNull List<String> textures, @NotNull List<ModelBinding> bindings,
+                            @NotNull List<ModelBinding> babyBindings
     ) {
     }
 }
