@@ -1,6 +1,7 @@
 package org.geysermc.hydraulic.item;
 
 import com.google.auto.service.AutoService;
+import com.google.common.collect.ImmutableMap;
 import net.kyori.adventure.key.Key;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -36,17 +37,17 @@ import java.util.Map;
 
 @AutoService(PackModule.class)
 public class BowPackModule extends PackModule<BowPackModule> {
-    private static final Map<String, String> ATTACHABLE_MATERIALS = Map.of(
+    private static final Map<String, String> ATTACHABLE_MATERIALS = ImmutableMap.of(
             "default", "entity_alphatest",
             "enchanted", "entity_alphatest_glint"
     );
-    private static final Map<String, String> ATTACHABLE_GEOMETRY = Map.of(
+    private static final Map<String, String> ATTACHABLE_GEOMETRY = ImmutableMap.of(
             "default", "geometry.bow_standby",
             "bow_pulling_0", "geometry.bow_pulling_0",
             "bow_pulling_1", "geometry.bow_pulling_1",
             "bow_pulling_2", "geometry.bow_pulling_2"
     );
-    private static final Map<String, String> ATTACHABLE_ANIMATIONS = Map.of(
+    private static final Map<String, String> ATTACHABLE_ANIMATIONS = ImmutableMap.of(
             "wield", "animation.bow.wield",
             "wield_first_person_pull", "animation.bow.wield_first_person_pull"
     );

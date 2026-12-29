@@ -37,12 +37,12 @@ public final class ModAssets implements ModelStitcher.Provider {
     private final Map<Key, ModInfo> textureOwners = new HashMap<>();
 
     /**
-     * @param mods the mods. If multiple have the same asset, the first one is used.
+     * @param mods the mods. If multiple have the same asset, the last one is used, like on Java.
      * @param modPacks the packs of each mod, by mod id. A mod has multiple if it has multiple roots.
      * @param vanillaPack the vanilla pack, which is used for anything that isn't in a mod
      */
     public ModAssets(@NotNull Collection<ModInfo> mods, @NotNull Map<String, List<ResourcePack>> modPacks, @NotNull ResourcePack vanillaPack) {
-        for (ModInfo mod : mods) {
+        for (ModInfo mod : List.copyOf(mods).reversed()) {
             for (ResourcePack pack : modPacks.get(mod.id())) {
                 add(pack);
                 pack.textures().forEach(texture -> this.textureOwners.putIfAbsent(texture.key(), mod));

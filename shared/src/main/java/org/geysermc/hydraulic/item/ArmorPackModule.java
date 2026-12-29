@@ -1,6 +1,7 @@
 package org.geysermc.hydraulic.item;
 
 import com.google.auto.service.AutoService;
+import com.google.common.collect.ImmutableMap;
 import net.kyori.adventure.key.Key;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.component.DataComponents;
@@ -123,7 +124,7 @@ public class ArmorPackModule extends PackModule<ArmorPackModule> {
             }};
             description.item(items);
 
-            description.textures(Map.of("default", texture, "enchanted", "textures/misc/enchanted_actor_glint"));
+            description.textures(ImmutableMap.of("default", texture, "enchanted", "textures/misc/enchanted_actor_glint"));
 
             String geometryType = "";
             switch (layerType) {
