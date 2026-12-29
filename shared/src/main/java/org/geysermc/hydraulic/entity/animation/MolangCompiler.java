@@ -24,6 +24,7 @@ public final class MolangCompiler {
     private static final String JOML_MATH = "org/joml/Math";
     private static final String ANIMATION_STATE = "net/minecraft/world/entity/AnimationState";
     private static final String GET_INITIAL_POSE = "getInitialPose";
+    private static final String VISIBLE = "visible";
     private static final double EPSILON = 1e-6;
     private static final MathContext PRECISION = new MathContext(9);
 
@@ -249,6 +250,10 @@ public final class MolangCompiler {
                 return number(sameConstant(a, b) == (operator == Value.Operator.EQUAL) ? 1 : 0);
             }
 
+            if (this.isPart(operands.get(0)) && isNull(b) || isNull(a) && this.isPart(operands.get(1))) {
+                return number(operator == Value.Operator.EQUAL ? 0 : 1);
+            }
+
             // A constant picked at runtime is compared in each branch instead
             for (int i = 0; i < 2; i++) {
                 Value other = operands.get(1 - i);
@@ -285,6 +290,13 @@ public final class MolangCompiler {
         };
     }
 
+    private boolean isPart(@NotNull Value value) {
+        return this.inputs.rest(value, VISIBLE) != null;
+    }
+
+    private static boolean isNull(@Nullable Value value) {
+        return value instanceof Value.Literal(Object literal) && literal == null;
+    }
 
     @Nullable
     private Molang logicalOperator(boolean and, @NotNull List<Value> operands) {

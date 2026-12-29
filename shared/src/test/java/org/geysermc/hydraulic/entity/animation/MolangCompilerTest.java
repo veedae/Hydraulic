@@ -32,6 +32,13 @@ class MolangCompilerTest {
     }
 
     @Test
+    void partsOfTheModelExist() {
+        Value head = new Value.InstanceField(new Value.This(), "example/Model", "head");
+        assertEquals("1", compile(new Value.Operation(Value.Operator.NOT_EQUAL, List.of(head, Value.literal(null)))));
+        assertNull(compile(new Value.Operation(Value.Operator.NOT_EQUAL, List.of(new Value.InstanceField(STATE, "example/State", "held"), Value.literal(null)))));
+    }
+
+    @Test
     void entitiesAreIdleUnlessTheClientKnowsOtherwise() {
         Value attack = new Value.InstanceField(STATE, "example/State", "attack");
         assertEquals("0", compile(new Value.InstanceCall("net/minecraft/world/entity/AnimationState", "isStarted", attack, List.of())));
@@ -49,7 +56,7 @@ class MolangCompilerTest {
 
             @Override
             public Double rest(@NotNull Value receiver, @NotNull String field) {
-                return field.equals("y") ? 5d : null;
+                return !(receiver instanceof Value.InstanceField(Value.This _, String _, String _)) ? null : field.equals("y") ? 5d : 1d;
             }
 
             @Override
