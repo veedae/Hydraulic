@@ -8,7 +8,6 @@ import org.geysermc.conduit.Trace;
 import org.geysermc.conduit.Value;
 import org.geysermc.conduit.VirtualMachine;
 import org.geysermc.hydraulic.entity.animation.Values;
-import org.geysermc.hydraulic.entity.conduit.EntityType;
 import org.geysermc.hydraulic.entity.conduit.ResourceKey;
 import org.geysermc.hydraulic.entity.runtime.ValueEvaluator;
 import org.jetbrains.annotations.NotNull;
@@ -30,11 +29,11 @@ import java.util.Set;
  */
 final class EntityTypeResolver {
     private static final String CONSTRUCTOR = "<init>";
-    private static final String REGISTRY = "net/minecraft/core/Registry";
     private static final String REGISTER = "register";
     private static final String DEFERRED_REGISTER = "net/neoforged/neoforge/registries/DeferredRegister";
     private static final String RESOURCE_KEY = "net/minecraft/resources/ResourceKey";
     private static final String ENTITY_TYPE = "ENTITY_TYPE";
+    private static final String ENTITY_FACTORY = "Lnet/minecraft/world/entity/EntityType$EntityFactory;";
     private static final String CREATE = "create";
     private static final int MAX_SUPPLIERS = 8;
 
@@ -62,7 +61,7 @@ final class EntityTypeResolver {
         }
 
         List<Value> values = this.withSupplied(type);
-        String entityClass = this.entityClass(values);
+        String entityClass = values.stream().map(EntityTypeResolver::entityClass).filter(Objects::nonNull).findFirst().orElse(null);
         Identifier id = this.id(values);
         if (id == null) {
             // Types can share a class, so this is only used if there is nothing better
@@ -94,21 +93,35 @@ final class EntityTypeResolver {
         return values.stream().map(EntityTypeResolver::namedId).filter(Objects::nonNull).findFirst().orElse(null);
     }
 
+    /**
+     * Finds the class of the entities a type creates, from the factory it's built with.
+     *
+     * @param type what builds the type
+     * @return the name of the class, or null if it can't be found
+     */
     @Nullable
-    private String entityClass(@NotNull List<Value> values) {
-        for (Value value : values) {
-            EntityType type = Conduits.as(registered(value), EntityType.class, this.context);
-            if (type != null && type.factory() != null && type.factory().implementation() != null) {
-                return type.factory().implementation();
-            }
-
-            // The factory is often a reference to the constructor
-            if (Values.find(value, inner -> inner instanceof Value.Lambda lambda && lambda.implMethod().equals(CONSTRUCTOR)) instanceof Value.Lambda factory) {
-                return factory.implOwner().replace('/', '.');
-            }
+    static String entityClass(@Nullable Value type) {
+        Value factory = Values.find(type, value -> value instanceof Value.Lambda lambda && lambda.descriptor().endsWith(ENTITY_FACTORY));
+        String created = factory instanceof Value.Lambda lambda ? created(lambda) : null;
+        if (created != null) {
+            return created;
         }
 
-        return null;
+        // Libraries can have a factory of their own, which is still mostly a reference to the constructor
+        Value constructor = Values.find(type, value -> value instanceof Value.Lambda lambda && CONSTRUCTOR.equals(lambda.implMethod()));
+        return constructor instanceof Value.Lambda lambda ? created(lambda) : null;
+    }
+
+    @Nullable
+    private static String created(@NotNull Value.Lambda factory) {
+        if (factory.implMethod() == null) {
+            return null;
+        }
+
+        String created = factory.implMethod().equals(CONSTRUCTOR)
+                ? factory.implOwner().replace('/', '.')
+                : org.objectweb.asm.Type.getReturnType(factory.implDescriptor()).getClassName();
+        return created.equals(Object.class.getName()) ? null : created;
     }
 
     /**
@@ -203,13 +216,6 @@ final class EntityTypeResolver {
                 .filter(id -> !id.getNamespace().equals(Identifier.DEFAULT_NAMESPACE) && names.contains(id.getPath()))
                 .toList();
         return found.size() == 1 ? found.getFirst() : null;
-    }
-
-    // Registry.register returns what it registers, so a type registered in a static field is the type it built
-    @NotNull
-    private static Value registered(@NotNull Value value) {
-        return value instanceof Value.StaticCall(String owner, String name, List<Value> args)
-                && owner.equals(REGISTRY) && name.equals(REGISTER) && args.size() == 3 ? args.get(2) : value;
     }
 
     /**
