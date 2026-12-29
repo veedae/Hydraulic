@@ -17,6 +17,7 @@ import org.geysermc.hydraulic.entity.geckolib.GeckoLibEntities;
 import org.geysermc.hydraulic.entity.runtime.PropertySync;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
+import org.geysermc.hydraulic.util.ConduitUtil;
 import org.geysermc.hydraulic.util.ImageUtil;
 import org.geysermc.hydraulic.pack.context.PackEventContext;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
@@ -42,7 +43,6 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URLClassLoader;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -61,7 +61,6 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
     private static final String SETUP_ANIMATION = "setup";
     private static final String TEXTURES_DIRECTORY = "textures/";
     private static final String PNG = ".png";
-    private static final List<String> NESTED_JARS = List.of("META-INF/jars", "META-INF/jarjar");
     private static final List<String> SILENCED_SOUNDS = List.of("hurt", "death", "fall.big", "fall.small");
 
     private final Map<String, List<CustomEntity>> entities = new HashMap<>();
@@ -278,23 +277,7 @@ public class EntityPackModule extends PackModule<EntityPackModule> {
         }
 
         context.logger().debug("Scanning {} for entities", origin);
-        ConduitContext conduit = ConduitContext.load(origin.toArray(Path[]::new));
-
-        // A JiJ'd mod reports the jar it is nested inside, so its own classes are in a nested jar.
-        for (Path jar : origin) {
-            if (Files.isRegularFile(jar)) {
-                NESTED_JARS.forEach(directory -> conduit.addNestedJars(jar, directory));
-            }
-        }
-
-        // Other mods' jars are resolved against but never scanned, as registrations are often routed through a library.
-        for (Path jar : context.hydraulic().modJars()) {
-            if (!origin.contains(jar)) {
-                conduit.addContextJar(jar);
-            }
-        }
-
-        return conduit;
+        return ConduitUtil.open(context.hydraulic(), context.mod());
     }
 
     @Override
