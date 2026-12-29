@@ -10,6 +10,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Converts Java block properties to Bedrock.
@@ -54,16 +55,27 @@ public final class BlockProperties {
     }
 
     /**
-     * Gets the Molang condition for a property having the same value as in the given state.
+     * Gets the Molang condition for a property having one of the given values.
      *
      * @param property the property
-     * @param state the state to get the value from
-     * @return the condition
+     * @param values the values, which can't be all of the property's
+     * @return the condition, which can be combined with others using {@code &&}
      */
     @NotNull
-    public static <T extends Comparable<T>> String condition(@NotNull Property<T> property, @NotNull BlockState state) {
-        T value = state.getValue(property);
-        return "query.block_property('%s') == %s".formatted(property.getName(), isNumber(property) ? number(value) : "'" + property.getName(value) + "'");
+    public static <T extends Comparable<T>> String condition(@NotNull Property<T> property, @NotNull Set<? extends Comparable<?>> values) {
+        List<String> matching = new ArrayList<>();
+        List<String> others = new ArrayList<>();
+        for (T value : property.getPossibleValues()) {
+            boolean matches = values.contains(value);
+            String molangValue = isNumber(property) ? String.valueOf(number(value)) : "'" + property.getName(value) + "'";
+            (matches ? matching : others).add("query.block_property('" + property.getName() + "') " + (matches ? "==" : "!=") + " " + molangValue);
+        }
+
+        if (matching.size() == 1) {
+            return matching.getFirst();
+        }
+
+        return others.size() <= matching.size() ? String.join(" && ", others) : "(" + String.join(" || ", matching) + ")";
     }
 
     private static boolean isNumber(Property<?> property) {
