@@ -17,6 +17,9 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.constantpool.ClassEntry;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 /**
  * Vanilla's entity model layers, model code and renderer code, read from the client jar when Hydraulic was built,
@@ -127,6 +131,28 @@ public final class VanillaModels {
      */
     public static boolean isModelClass(@NotNull String className) {
         return className.startsWith(MODELS) && !className.startsWith(GEOMETRY);
+    }
+
+    /**
+     * Finds the vanilla class that a class extends.
+     *
+     * @param className the name of the class
+     * @param loader the class loader to read classes with
+     * @param isVanilla checks whether an internal name is one of the vanilla classes to look for
+     * @return the internal name of the vanilla class, which can be the class itself, or null if it doesn't extend any
+     */
+    @Nullable
+    public static String superclass(@NotNull String className, @NotNull ClassLoader loader, @NotNull Predicate<String> isVanilla) {
+        String name = className.replace('.', '/');
+        while (name != null && !isVanilla.test(name)) {
+            try (InputStream in = loader.getResourceAsStream(name + ".class")) {
+                name = in == null ? null : ClassFile.of().parse(in.readAllBytes()).superclass().map(ClassEntry::asInternalName).orElse(null);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+
+        return name;
     }
 
     /**
