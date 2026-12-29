@@ -28,6 +28,11 @@ public record KeyframeDefinition(float length, boolean looping, @NotNull Map<Str
      */
     @Nullable
     public static KeyframeDefinition read(@Nullable Value value) {
+        // Models can keep what they bake in a map, by its definition
+        if (value instanceof Value.InstanceCall(String _, String name, Value _, List<Value> args) && name.equals("computeIfAbsent")) {
+            value = args.getFirst();
+        }
+
         if (value instanceof Value.InstanceCall(String _, String name, Value receiver, List<Value> _) && name.equals("bake")) {
             value = receiver;
         }

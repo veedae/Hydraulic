@@ -12,6 +12,7 @@ import org.geysermc.conduit.VirtualMachineFactory;
 import org.geysermc.conduit.asm.CallScanner;
 import org.geysermc.conduit.asm.ConduitClassLoader;
 import org.geysermc.hydraulic.entity.animation.AnimationCompiler;
+import org.geysermc.hydraulic.entity.animation.AnimationStates;
 import org.geysermc.hydraulic.entity.animation.AnimationCompiler.CompiledAnimation;
 import org.geysermc.hydraulic.entity.animation.BoneMap;
 import org.geysermc.hydraulic.entity.animation.ModelBinding;
@@ -49,7 +50,6 @@ public final class EntityScanner {
     private static final String RENDERER_PROVIDER = "net/minecraft/client/renderer/entity/EntityRendererProvider";
     private static final String DEFAULT_LAYER = "main";
     private static final Summary NOTHING = new Summary(null, List.of(), List.of());
-    private static final String ANIMATION_STATE = "net/minecraft/world/entity/AnimationState";
     private static final String IS_CLIENT_SIDE = "isClientSide";
     private static final Set<String> STATE_CALLS = Set.of("start", "startIfStopped", "animateWhen", "stop", "fastForward");
 
@@ -371,7 +371,7 @@ public final class EntityScanner {
         List<ClientCall> calls = new ArrayList<>();
         for (Summary.Invocation invocation : tick == null ? List.<Summary.Invocation>of() : tick.invocations()) {
             if (invocation.call() instanceof Value.InstanceCall(String owner, String name, Value.InstanceField(Value.This _, String _, String _), List<Value> _)
-                && owner.equals(ANIMATION_STATE) && STATE_CALLS.contains(name)
+                && AnimationStates.isAnimationState(owner) && STATE_CALLS.contains(name)
                 && invocation.condition() != null && Values.contains(invocation.condition(), EntityScanner::isClientSide)) {
                 calls.add(new ClientCall(invocation.call(), Values.map(invocation.condition(), value -> isClientSide(value) ? Value.literal(true) : value), null));
             }

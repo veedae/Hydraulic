@@ -378,7 +378,14 @@ public final class AnimationCompiler {
             String field;
             Value definition;
             List<Value> rest;
-            if (receiver instanceof Value.InstanceField(Value.This _, String _, String name)
+            Value played = method.equals("apply") && args.size() == 2 ? AnimationStates.calledOn(args.getFirst()) : null;
+            if (played != null) {
+                // KeyframeAnimation.apply(time, weight), with how long the animation state has been playing for
+                method = "applyPlayed";
+                field = played instanceof Value.InstanceField(Value _, String _, String name) ? name : "keyframe";
+                definition = receiver instanceof Value.InstanceField(Value.This _, String _, String name) ? bones.field(name) : receiver;
+                rest = List.of(played, args.getLast());
+            } else if (receiver instanceof Value.InstanceField(Value.This _, String _, String name)
                 && (method.equals("applyWalk") || method.equals("apply") || method.equals("applyStatic"))) {
                 field = name;
                 definition = bones.field(name);
@@ -407,6 +414,7 @@ public final class AnimationCompiler {
             Value weight;
             Value speed = ONE;
             Value state = null;
+            Value condition = invocation.condition();
             switch (method) {
                 case "applyWalk" -> {
                     if (rest.size() != 4) {
@@ -427,16 +435,27 @@ public final class AnimationCompiler {
                     speed = rest.size() == 3 ? rest.get(2) : ONE;
                     state = rest.get(0);
                 }
+                case "applyPlayed" -> {
+                    time = Value.literal(0f);
+                    state = rest.get(0);
+                    weight = whilePlaying(rest.get(1), state);
+                    condition = condition == null ? null : whilePlaying(condition, state);
+                }
                 default -> {
                     time = Value.literal(0f);
                     weight = ONE;
                 }
             }
 
-            if (invocation.condition() != null) {
-                weight = new Value.Conditional(invocation.condition(), weight, Value.literal(0f));
+            if (condition != null) {
+                weight = new Value.Conditional(condition, weight, Value.literal(0f));
             }
             return new KeyframeUse(field, keyframes, time, weight, speed, state);
+        }
+
+        // How far a mod's animation state has faded in is only known to the client, so it counts as fully playing
+        private static Value whilePlaying(@NotNull Value value, @NotNull Value state) {
+            return Values.map(value, part -> state.equals(AnimationStates.calledOn(part)) ? ONE : part);
         }
     }
 

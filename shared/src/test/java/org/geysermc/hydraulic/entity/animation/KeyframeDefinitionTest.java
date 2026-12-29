@@ -52,6 +52,16 @@ class KeyframeDefinitionTest {
     }
 
     @Test
+    void readsADefinitionKeptInAMap() {
+        Value built = new Value.InstanceCall(BUILDER, "build", new Value.StaticCall(BUILDER, "withLength", List.of(Value.literal(2f))), List.of());
+        Value baked = new Value.InstanceCall("java/util/Map", "computeIfAbsent", new Value.Parameter(0), List.of(built, new Value.Parameter(1)));
+
+        KeyframeDefinition definition = KeyframeDefinition.read(baked);
+        assertNotNull(definition);
+        assertEquals(2f, definition.length());
+    }
+
+    @Test
     void linearKeyframesCarryTheirPre() {
         Value state = new Value.InstanceField(new Value.Parameter(0), "", "idleAnimationState");
         Summary setupAnim = new Summary(null, List.of(), List.of(new Summary.Invocation(null,
