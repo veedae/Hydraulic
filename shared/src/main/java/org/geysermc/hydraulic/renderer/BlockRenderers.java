@@ -1,5 +1,6 @@
 package org.geysermc.hydraulic.renderer;
 
+import net.kyori.adventure.key.Key;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -7,6 +8,7 @@ import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
 import org.geysermc.conduit.ConduitContext;
 import org.geysermc.conduit.Value;
 import org.geysermc.hydraulic.HydraulicImpl;
@@ -16,15 +18,21 @@ import org.geysermc.hydraulic.entity.conduit.ModelLayerLocation;
 import org.geysermc.hydraulic.entity.conduit.ModelLayerRegistration;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.geysermc.hydraulic.util.ConduitUtil;
+import org.geysermc.hydraulic.util.RegistryUtil;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URLClassLoader;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Finds out what blocks look like that aren't only shown with models. Those have a block entity that the client draws in
@@ -39,6 +47,7 @@ public final class BlockRenderers {
     private final ClientEvaluator evaluator;
     private final BlockDrawer drawer;
     private final RendererLevel level;
+    private final Map<Identifier, FluidTextures> fluids = new HashMap<>();
     private final BlockEntityTypes types = new BlockEntityTypes();
     // Those that can't be drawn, to only log that once for each of them
     private final Set<BlockEntityType<?>> failed = new HashSet<>();
@@ -68,6 +77,7 @@ public final class BlockRenderers {
             // Renderers need their models when they are made
             scanner.layers().forEach(layer -> this.addLayer(layer, logger));
             scanner.renderers().forEach(renderer -> this.addRenderer(renderer, logger));
+            scanner.fluidModels().forEach(model -> this.addFluid(model, logger));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -99,6 +109,42 @@ public final class BlockRenderers {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             logger.warn("Could not use the renderer {}", renderer.provider(), e);
         }
+    }
+
+    private void addFluid(@NotNull RendererScanner.FluidModel registration, @NotNull Logger logger) {
+        try {
+            FluidTextures textures = this.drawer.fluid(this.evaluator.evaluate(registration.model(), this));
+            Set<Identifier> fluids = registration.registeredWith().stream()
+                    .map(value -> {
+                        Identifier registered = RegistryUtil.registeredId(BuiltInRegistries.FLUID, value);
+                        return registered == null ? RegistryUtil.namedId(BuiltInRegistries.FLUID, value) : registered;
+                    })
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            if (fluids.isEmpty()) {
+                fluids = Set.of(namedAfter(textures.still()));
+            }
+            fluids.forEach(fluid -> this.fluids.put(fluid, textures));
+        } catch (RuntimeException | LinkageError e) {
+            logger.warn("Could not use the model of the fluid {}", registration.registeredWith(), e);
+        }
+    }
+
+    // A fluid that isn't read from a field can't be found in the registry, but usually has the name of its texture
+    private static Identifier namedAfter(Key texture) {
+        String name = texture.value().substring(texture.value().lastIndexOf('/') + 1).replaceFirst("_still$", "");
+        return Identifier.fromNamespaceAndPath(texture.namespace(), name);
+    }
+
+    /**
+     * Gets what a fluid is shown with.
+     *
+     * @param fluid the fluid
+     * @return the textures, or null if they aren't known
+     */
+    @Nullable
+    public FluidTextures fluid(@NotNull Fluid fluid) {
+        return this.fluids.get(BuiltInRegistries.FLUID.getKey(fluid));
     }
 
     /**

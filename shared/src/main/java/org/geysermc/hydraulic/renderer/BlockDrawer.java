@@ -38,6 +38,15 @@ public interface BlockDrawer {
     boolean hasRenderer(@NotNull BlockEntityType<?> type);
 
     /**
+     * Gets what a fluid is shown with.
+     *
+     * @param model the {@code FluidModel.Unbaked}
+     * @return the textures
+     */
+    @NotNull
+    FluidTextures fluid(@NotNull Object model);
+
+    /**
      * Draws a block.
      *
      * @param entity the block entity, which is in a level
