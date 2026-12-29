@@ -74,8 +74,8 @@ final class CubeBaker {
         Vector3Float half = vector(size.div(2));
         Vector3Float angles = ElementBaker.angles(rotation.mul(straightened.transpose(new Matrix3f()), new Matrix3f()));
         return Element.element()
-                .from(ElementBaker.clamp(origin.subtract(half)))
-                .to(ElementBaker.clamp(origin.add(half)))
+                .from(origin.subtract(half))
+                .to(origin.add(half))
                 .rotation(isZero(angles) ? null : new ElementRotation(origin, angles, false))
                 .faces(faces)
                 .build();

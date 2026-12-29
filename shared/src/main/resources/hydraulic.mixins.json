@@ -23,6 +23,7 @@
     "converter.TextureConverterMixin",
     "converter.VanillaPackProviderMixin",
     "creative.BlockStateSerializerMixin",
+    "creative.ElementMixin",
     "creative.ItemSerializerMixin",
     "creative.MetadataSerializerMixin",
     "creative.MinecraftResourcePackReaderImplMixin",

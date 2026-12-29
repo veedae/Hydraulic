@@ -3,6 +3,7 @@ package org.geysermc.hydraulic.block;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import team.unnamed.creative.base.Axis3D;
 import team.unnamed.creative.base.CubeFace;
@@ -66,15 +67,41 @@ public final class ElementBaker {
      */
     @NotNull
     public static Element turnDiagonally(@NotNull Element element, @NotNull Axis3D stretched) {
-        ElementRotation rotation = element.rotation();
-        Vector3f origin = vector(rotation == null ? BLOCK_CENTER : rotation.origin());
-        Vector3f center = vector(BLOCK_CENTER);
         Matrix3f turn = new Matrix3f()
                 .rotationY((float) Math.toRadians(-45))
                 .scale(vector(Vector3Float.ONE.with(stretched, (float) Math.sqrt(2))));
+        return transform(element, turn, BLOCK_CENTER);
+    }
 
-        // Where the edges of the element go, which don't have to be at right angles anymore if it was already rotated
-        Matrix3f edges = rotation == null ? turn : turn.mul(matrix(rotation), new Matrix3f());
+    /**
+     * Stretches an element, or makes it smaller.
+     *
+     * @param element the prepared element
+     * @param scale how much to stretch it by on each axis
+     * @param center the point that stays in place
+     * @return the stretched element
+     */
+    @NotNull
+    static Element scale(@NotNull Element element, @NotNull Vector3Float scale, @NotNull Vector3Float center) {
+        if (element.rotation() != null) {
+            return transform(element, new Matrix3f().scaling(vector(scale)), center);
+        }
+
+        return element.toBuilder()
+                .from(element.from().subtract(center).multiply(scale).add(center))
+                .to(element.to().subtract(center).multiply(scale).add(center))
+                .build();
+    }
+
+    /**
+     * Transforms an element. Its edges can stop being at right angles, so they only stay as close as possible to where they go.
+     */
+    private static Element transform(Element element, Matrix3f transform, Vector3Float centerOfTransform) {
+        ElementRotation rotation = element.rotation();
+        Vector3f origin = vector(rotation == null ? centerOfTransform : rotation.origin());
+        Vector3f center = vector(centerOfTransform);
+
+        Matrix3f edges = rotation == null ? transform : transform.mul(matrix(rotation), new Matrix3f());
         Vector3f size = vector(element.to().subtract(element.from()));
         Matrix3f turned = straighten(edges, size);
         Vector3f turnedSize = new Vector3f();
@@ -83,17 +110,43 @@ public final class ElementBaker {
             turnedSize.setComponent(axis, size.get(axis) * scale);
         }
 
-        Vector3f turnedOrigin = turn.transform(origin.sub(center, new Vector3f())).add(center);
+        Vector3f turnedOrigin = transform.transform(origin.sub(center, new Vector3f())).add(center);
         Vector3f middle = size.mul(0.5f, new Vector3f()).add(vector(element.from())).sub(origin);
         Vector3f from = turned.transpose(new Matrix3f()).transform(edges.transform(middle)).sub(turnedSize.mul(0.5f, new Vector3f())).add(turnedOrigin);
 
         boolean upright = rotation == null || rotation.rotation().x() == 0 && rotation.rotation().z() == 0;
         Vector3Float angles = upright ? new Vector3Float(0, (float) Math.toDegrees(Math.atan2(-turned.m02(), turned.m00())), 0) : angles(turned);
         return element.toBuilder()
-                .from(clamp(vector(from)))
-                .to(clamp(vector(from.add(turnedSize))))
+                .from(vector(from))
+                .to(vector(from.add(turnedSize)))
                 .rotation(new ElementRotation(vector(turnedOrigin), angles, false))
                 .build();
+    }
+
+    /**
+     * Gets where the corners of an element are.
+     *
+     * @param element the prepared element
+     * @return the corners
+     */
+    @NotNull
+    static List<Vector3Float> corners(@NotNull Element element) {
+        ElementRotation rotation = element.rotation();
+        Matrix4f pose = new Matrix4f();
+        if (rotation != null) {
+            Vector3f origin = vector(rotation.origin());
+            pose.translate(origin).mul(new Matrix4f(matrix(rotation))).translate(origin.negate());
+        }
+
+        List<Vector3Float> corners = new ArrayList<>();
+        for (Vector3Float x : List.of(element.from(), element.to())) {
+            for (Vector3Float y : List.of(element.from(), element.to())) {
+                for (Vector3Float z : List.of(element.from(), element.to())) {
+                    corners.add(vector(pose.transformPosition(new Vector3f(x.x(), y.y(), z.z()))));
+                }
+            }
+        }
+        return corners;
     }
 
     /**
@@ -186,8 +239,8 @@ public final class ElementBaker {
 
         Vector3Float origin = rotation.origin();
         return element.toBuilder()
-                .from(clamp(element.from().subtract(origin).multiply(scale).add(origin)))
-                .to(clamp(element.to().subtract(origin).multiply(scale).add(origin)))
+                .from(element.from().subtract(origin).multiply(scale).add(origin))
+                .to(element.to().subtract(origin).multiply(scale).add(origin))
                 .rotation(rotation.rescale(false))
                 .build();
     }
@@ -321,10 +374,6 @@ public final class ElementBaker {
 
     private static float maxComponent(Vector3f vector) {
         return Math.max(Math.max(Math.abs(vector.x), Math.abs(vector.y)), Math.abs(vector.z));
-    }
-
-    static Vector3Float clamp(Vector3Float vector) {
-        return max(min(vector, Vector3Float.ONE.multiply(Element.MAX_EXTENT)), Vector3Float.ONE.multiply(Element.MIN_EXTENT));
     }
 
     private static Vector3Float min(Vector3Float a, Vector3Float b) {
