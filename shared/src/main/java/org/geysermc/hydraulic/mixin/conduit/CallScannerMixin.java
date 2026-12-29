@@ -10,6 +10,7 @@ import org.geysermc.conduit.asm.ConduitClassLoader;
 import org.geysermc.conduit.asm.Opaque;
 import org.geysermc.conduit.asm.Summarizer;
 import org.geysermc.conduit.shaded.org.objectweb.asm.Opcodes;
+import org.geysermc.conduit.shaded.org.objectweb.asm.Type;
 import org.geysermc.conduit.shaded.org.objectweb.asm.tree.AbstractInsnNode;
 import org.geysermc.conduit.shaded.org.objectweb.asm.tree.ClassNode;
 import org.geysermc.conduit.shaded.org.objectweb.asm.tree.FieldInsnNode;
@@ -35,10 +36,10 @@ import java.util.Map;
 @Mixin(value = CallScanner.class, remap = false)
 public abstract class CallScannerMixin {
     /**
-     * How many helpers calling each other are followed, the same as Conduit does to find what a static method registers.
+     * How many calls deep helpers are followed, the same as Conduit does to find what a static method registers.
      */
     @Unique
-    private static final int MAX_HELPERS = 4;
+    private static final int MAX_DEPTH = 4;
 
     @Unique
     private int helpers;
@@ -54,10 +55,24 @@ public abstract class CallScannerMixin {
     private ConduitClassLoader loader;
 
     @Shadow
+    @Final
+    private CallScanner.Predicate predicate;
+
+    @Shadow
     private Opaque opaque;
 
     @Shadow
     private Value evaluate(String owner, String name, String desc, Value receiver, List<Value> args) {
+        throw new AssertionError();
+    }
+
+    @Shadow
+    private void invokeLambda(Value.Lambda lambda, List<Value> args) {
+        throw new AssertionError();
+    }
+
+    @Shadow
+    private boolean reachesMatch(String owner, String name, String desc, int depth) {
         throw new AssertionError();
     }
 
@@ -99,6 +114,35 @@ public abstract class CallScannerMixin {
     }
 
     /**
+     * Follows methods that are given the means to register something, as mods for several platforms do in the code they share:
+     * {@code registerRenderers(event::registerEntityRenderer)}.
+     */
+    @Inject(method = "step", at = @At("HEAD"))
+    private void followRegistrar(AbstractInsnNode instruction, Deque<Value> stack, Value[] locals, Map<String, Value> fieldsOut, CallbackInfo ci) {
+        if (!(instruction instanceof MethodInsnNode call) || call.name.equals("<init>")) {
+            return;
+        }
+
+        boolean isStatic = call.getOpcode() == Opcodes.INVOKESTATIC;
+        List<Value> operands = stack.stream().limit(Type.getArgumentCount(call.desc) + (isStatic ? 0 : 1)).toList().reversed();
+        Value receiver = isStatic || operands.isEmpty() ? null : operands.getFirst();
+        List<Value> args = receiver == null ? operands : operands.subList(1, operands.size());
+
+        if (receiver instanceof Value.Lambda registrar) {
+            this.invokeLambda(registrar, args);
+        } else if (args.stream().anyMatch(this::registers) && !(isStatic && this.reachesMatch(call.owner, call.name, call.desc, MAX_DEPTH))) {
+            this.evaluate(call.owner, call.name, call.desc, receiver, args);
+        }
+    }
+
+    @Unique
+    private boolean registers(Value value) {
+        return value instanceof Value.Lambda lambda && lambda.implOwner() != null
+                && (this.predicate.matches(lambda.implOwner(), lambda.implMethod(), lambda.implDescriptor())
+                || this.reachesMatch(lambda.implOwner(), lambda.implMethod(), lambda.implDescriptor(), MAX_DEPTH));
+    }
+
+    /**
      * Follows calls to the helper methods of the class that registers something.
      */
     @WrapOperation(
@@ -108,7 +152,7 @@ public abstract class CallScannerMixin {
     private void followHelper(Deque<Value> stack, Object value, Operation<Void> original, @Local(argsOnly = true) AbstractInsnNode instruction) {
         Value returned = null;
         if (instruction instanceof MethodInsnNode method && value instanceof Value.InstanceCall(String owner, String name, Value.Unknown(String receiver), List<Value> args)
-                && receiver.equals("this") && this.helpers < MAX_HELPERS) {
+                && receiver.equals("this") && this.helpers < MAX_DEPTH) {
             this.helpers++;
             try {
                 returned = this.evaluate(owner, name, method.desc, null, args);
