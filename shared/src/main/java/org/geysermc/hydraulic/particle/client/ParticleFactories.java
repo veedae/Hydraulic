@@ -17,6 +17,7 @@ import java.util.stream.IntStream;
  */
 public final class ParticleFactories {
     private static final String PROVIDER = (ParticleClassLoader.PARTICLES + "ParticleProvider").replace('/', '.');
+    private static final String SPRITES = (ParticleClassLoader.PARTICLES + "SpriteSet").replace('/', '.');
 
     private final ParticleClassLoader loader;
     private final ClientEvaluator evaluator;
@@ -51,8 +52,9 @@ public final class ParticleFactories {
         return new ParticleFactory(provider, ClientEvaluator.functionalMethod(providerType));
     }
 
-    // The interface is vanilla's SpriteSet, or one that a platform adds to it
-    private Object sprites(@NotNull Class<?> type, int count) {
+    // The interface is vanilla's SpriteSet, or one that a platform adds to it. Functions of any type take the former
+    private Object sprites(@NotNull Class<?> parameter, int count) throws ClassNotFoundException {
+        Class<?> type = parameter.isInterface() ? parameter : Class.forName(SPRITES, true, this.loader);
         List<ParticleSprite> sprites = IntStream.range(0, count).mapToObj(ParticleSprite::new).toList();
         return Proxy.newProxyInstance(this.loader, new Class<?>[] {type}, (_, method, args) -> switch (method.getName()) {
             case "get" -> args[0] instanceof RandomSource random

@@ -1,7 +1,6 @@
 package org.geysermc.hydraulic.platform;
 
 import net.minecraft.server.MinecraftServer;
-import org.geysermc.hydraulic.particle.ParticleProviderRegistryInfo;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -78,12 +77,4 @@ public interface HydraulicBootstrap {
      */
     @NotNull
     Collection<Path> modJars();
-
-    /**
-     * Gets the {@link ParticleProviderRegistryInfo} for capturing particle provider registrations on
-     * this platform.
-     *
-     * @return the particle provider registry info for capturing registrations
-     */
-    ParticleProviderRegistryInfo particleProviderInfo();
 }
