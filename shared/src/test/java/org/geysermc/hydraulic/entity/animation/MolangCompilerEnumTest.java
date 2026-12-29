@@ -46,7 +46,7 @@ class MolangCompilerEnumTest {
         MolangCompiler compiler = new MolangCompiler(new MolangCompiler.Inputs() {
             @Override
             public String state(@NotNull String field) {
-                return RenderStateQueries.query(field);
+                return RenderStateQueries.query(field, true);
             }
 
             @Override

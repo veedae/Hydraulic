@@ -75,7 +75,7 @@ class KeyframeDefinitionTest {
         };
 
         AnimationCompiler.CompiledAnimation animation = AnimationCompiler.compile("animation.test.setup", setupAnim,
-                BoneMap.of(new Summary(null, List.of(), List.of()), model), 1f, resolver, LoggerFactory.getLogger("test")
+                BoneMap.of(new Summary(null, List.of(), List.of()), model), 1f, Map.of(), resolver, LoggerFactory.getLogger("test")
         );
 
         assertNotNull(animation);

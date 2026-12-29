@@ -18,6 +18,7 @@ import java.lang.classfile.ClassFile;
 import java.lang.classfile.constantpool.ClassEntry;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * Reads what a renderer does from its code, including what it inherits from vanilla's renderers.
@@ -29,6 +30,7 @@ public final class RendererReader {
     private static final String WITH_PATH = "withPath";
     private static final String GET_PATH = "getPath";
     private static final String SCALE = "scale";
+    private static final String SETUP_ROTATIONS = "setupRotations";
     private static final String POSE_STACK = "com/mojang/blaze3d/vertex/PoseStack";
     private static final String ITEM_RENDER_STATE = "net/minecraft/client/renderer/item/ItemStackRenderState";
     private static final String ITEM_DISPLAY_CONTEXT = "net/minecraft/world/item/ItemDisplayContext";
@@ -67,10 +69,69 @@ public final class RendererReader {
         Summary getTexture = this.method(rendererClass, VanillaModels.GET_TEXTURE_LOCATION);
         Value texture = getTexture != null ? getTexture.returned() : submitted != null ? submitted.args().get(TEXTURE_ARGUMENT) : null;
 
+        boolean living = this.isLiving(rendererClass);
+        List<PoseStep> pose = living ? this.livingPose(rendererClass) : submitted == null ? null : PoseStep.read(before(submit, submitted::equals), _ -> null);
+        if (pose != null) {
+            Summary fields = constructor;
+            pose.replaceAll(step -> step.map(value -> this.resolve(value, rendererClass, fields, 0)));
+        }
+
         Summary extract = this.method(rendererClass, VanillaModels.EXTRACT_RENDER_STATE);
         return new RendererSummary(rendererClass, constructor, extract, submit,
                 this.resolve(model, rendererClass, constructor, 0), this.resolve(texture, rendererClass, constructor, 0),
-                submit == null || submitted != null ? null : this.itemScale(submit, extract, rendererClass, constructor));
+                submit == null || submitted != null ? null : this.itemScale(submit, extract, rendererClass, constructor),
+                living, pose);
+    }
+
+    private boolean isLiving(@NotNull String rendererClass) {
+        String vanilla = this.vanillaSuperclass(rendererClass);
+        return vanilla != null && VanillaModels.get().isLivingRenderer(vanilla);
+    }
+
+    // Living entities are all drawn the same way, except for what their renderers override
+    @NotNull
+    private List<PoseStep> livingPose(@NotNull String rendererClass) {
+        Value bodyRotation = new Value.InstanceField(new Value.Parameter(0), "", "bodyRot");
+        Value facing = new Value.Operation(Value.Operator.SUBTRACT, List.of(Value.literal(180), bodyRotation));
+        PoseStep turn = PoseStep.rotate(Value.literal(0), facing, Value.literal(0));
+
+        List<PoseStep> steps = new ArrayList<>();
+        Summary override = this.vm.summarize(rendererClass, VanillaModels.SUBMIT, null);
+        if (override != null) {
+            steps.addAll(PoseStep.read(before(override, call -> isSuperCall(call, VanillaModels.SUBMIT)), _ -> null));
+        }
+
+        Summary rotations = this.vm.summarize(rendererClass, SETUP_ROTATIONS, null);
+        if (rotations == null) {
+            steps.add(turn);
+        } else {
+            rotations = Values.withArguments(rotations, List.of(new Value.Parameter(0), new Value.Parameter(1), bodyRotation, Value.literal(1)));
+            steps.addAll(PoseStep.read(rotations.invocations(), call -> isSuperCall(call, SETUP_ROTATIONS) ? turn : null));
+        }
+
+        steps.add(PoseStep.scale(-1, -1, 1));
+        Summary scale = this.vm.summarize(rendererClass, SCALE, null);
+        if (scale != null) {
+            steps.addAll(PoseStep.read(scale.invocations(), _ -> null));
+        }
+        steps.add(PoseStep.translate(0, -1.5, 0));
+        return steps;
+    }
+
+    // Everything a method does before it makes a call, or nothing if it doesn't make it
+    @NotNull
+    private static List<Summary.Invocation> before(@NotNull Summary method, @NotNull Predicate<Value> call) {
+        for (int i = 0; i < method.invocations().size(); i++) {
+            if (call.test(method.invocations().get(i).call())) {
+                return method.invocations().subList(0, i);
+            }
+        }
+
+        return List.of();
+    }
+
+    private static boolean isSuperCall(@NotNull Value value, @NotNull String method) {
+        return value instanceof Value.InstanceCall(String _, String name, Value.This _, List<Value> _) && name.equals(method);
     }
 
     // Renderers can draw more than the entity itself, like the patch that keeps water out of a boat, but that comes later

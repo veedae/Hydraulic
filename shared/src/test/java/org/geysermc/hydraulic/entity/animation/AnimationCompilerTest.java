@@ -52,7 +52,7 @@ class AnimationCompilerTest {
             assertNotNull(setupAnim);
             BoneMap bones = BoneMap.of(constructor, entity.model());
             AnimationCompiler.CompiledAnimation animation = AnimationCompiler.compile("animation." + entity.id().getPath(), setupAnim, bones,
-                entity.model().scale(), RenderStateQueries::query, LoggerFactory.getLogger("test"));
+                entity.model().scale(), Map.of(), field -> RenderStateQueries.query(field, true), LoggerFactory.getLogger("test"));
             compiled.put(entity.id().getPath(), new Compiled(animation, bones));
         }
     }
@@ -139,7 +139,7 @@ class AnimationCompilerTest {
             case Value.Literal(Number n) -> n instanceof Float f ? Double.parseDouble(f.toString()) : n.doubleValue();
             case Value.Literal(Boolean b) -> b ? 1 : 0;
             case Value.InstanceField(Value.Parameter _, String _, String field) -> {
-                String query = RenderStateQueries.query(field);
+                String query = RenderStateQueries.query(field, true);
                 if (state.containsKey(field)) {
                     yield state.get(field);
                 }
