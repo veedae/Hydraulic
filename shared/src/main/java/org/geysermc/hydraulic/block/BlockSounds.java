@@ -1,6 +1,5 @@
 package org.geysermc.hydraulic.block;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.level.block.Block;
@@ -70,10 +69,9 @@ public final class BlockSounds {
     public static BlockSounds of(@NotNull List<Block> blocks) {
         BlockSounds sounds = new BlockSounds();
         for (Block block : blocks) {
-            Identifier id = BuiltInRegistries.BLOCK.getKey(block);
             Blocks entry = new Blocks();
             entry.sound(sounds.group(block.defaultBlockState().getSoundType()));
-            sounds.blocks.put(id.toString(), entry);
+            sounds.blocks.put(BlockIdentifiers.of(block).toString(), entry);
         }
         return sounds;
     }
