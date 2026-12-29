@@ -2,6 +2,7 @@ package org.geysermc.hydraulic.entity;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import org.geysermc.conduit.Summary;
@@ -9,6 +10,8 @@ import org.geysermc.conduit.VirtualMachine;
 import org.geysermc.hydraulic.entity.runtime.ValueEvaluator;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Function;
 
 /**
  * A modded entity type that is drawn without a model, such as a thrown item or a seat.
@@ -27,20 +30,31 @@ record SpriteEntity(@NotNull Identifier id, @Nullable Item item, float scale) {
      * @param id the entity type's identifier
      * @param entityClass the class of the entity, or null if it isn't known
      * @param renderer the renderer
+     * @param thrownItems gets the item an entity type is drawn as, or null if it has none
      * @return the entity, or null if its renderer draws something else
      */
     @Nullable
-    static SpriteEntity read(@NotNull VirtualMachine vm, @NotNull Identifier id, @Nullable String entityClass, @NotNull RendererSummary renderer) {
-        if (renderer.itemScale() == null) {
-            return renderer.drawsNothing() ? new SpriteEntity(id, null, 0) : null;
+    static SpriteEntity read(@NotNull VirtualMachine vm, @NotNull Identifier id, @Nullable String entityClass, @NotNull RendererSummary renderer, @NotNull Function<Identifier, Item> thrownItems) {
+        if (renderer.drawsNothing()) {
+            return new SpriteEntity(id, null, 0);
+        }
+
+        Float scale = renderer.itemScale();
+        if (scale == null && ThrowableItemProjectile.class.isAssignableFrom(EntityClasses.load(entityClass))) {
+            scale = 1f; // Whatever the renderer does with it, the item is still what was thrown
+        } else if (scale == null) {
+            return null;
         }
 
         Item item = defaultItem(vm, entityClass);
         if (item == null) {
+            item = thrownItems.apply(id);
+        }
+        if (item == null) {
             // What is thrown can depend on the entity, but then there is often an item with the same name
             item = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
         }
-        return item == null ? null : new SpriteEntity(id, item, renderer.itemScale());
+        return item == null ? null : new SpriteEntity(id, item, scale);
     }
 
     @Nullable
