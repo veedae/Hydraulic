@@ -4,8 +4,10 @@ import org.geysermc.conduit.ConduitContext;
 import org.geysermc.conduit.Conduits;
 import org.geysermc.conduit.Value;
 import org.geysermc.conduit.asm.CallScanner;
+import org.geysermc.hydraulic.entity.conduit.EntityTypeBuild;
 import org.geysermc.hydraulic.entity.conduit.ModelLayerLocation;
 import org.geysermc.hydraulic.entity.conduit.ModelLayerRegistration;
+import org.geysermc.hydraulic.entity.conduit.ResourceKey;
 import org.jetbrains.annotations.NotNull;
 import org.objectweb.asm.Type;
 
@@ -13,29 +15,38 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Finds what a mod registers to draw its blocks with. Platforms and libraries all have methods of their own for that,
+ * Finds what a mod registers to draw its blocks or entities with. Platforms and libraries all have methods of their own for that,
  * so this looks for any that takes the right things instead.
  */
-final class RendererScanner {
+public final class RendererScanner {
     private static final String CONSTRUCTOR = "<init>";
+    private static final String ENTITY_TYPE_BUILDER = "net/minecraft/world/entity/EntityType$Builder";
+    private static final String BUILD = "build";
     private static final String LAYER_LOCATION = "net/minecraft/client/model/geom/ModelLayerLocation";
-    private static final String RENDERER_PROVIDER = "net/minecraft/client/renderer/blockentity/BlockEntityRendererProvider";
 
+    private final String provider;
     private final List<ModelLayerRegistration> layers = new ArrayList<>();
     private final List<Renderer> renderers = new ArrayList<>();
+    private final List<EntityTypeBuild> entityTypes = new ArrayList<>();
 
     /**
      * Scans a mod.
      *
      * @param conduit the mod to scan
+     * @param provider the internal name of what makes the renderers to look for
      */
-    RendererScanner(@NotNull ConduitContext conduit) {
-        new CallScanner(conduit.classLoader(), (_, name, descriptor) -> isLayer(name, descriptor) || isRenderer(name, descriptor), call -> {
+    public RendererScanner(@NotNull ConduitContext conduit, @NotNull String provider) {
+        this.provider = provider;
+        new CallScanner(conduit.classLoader(), (owner, name, descriptor) ->
+                isLayer(name, descriptor) || this.isRenderer(name, descriptor) || isEntityType(owner, name), call -> {
             // What the method is called on comes before its parameters
             Value first = call.args().get(call.args().size() - 2);
             Value second = call.args().getLast();
-            if (isRenderer(call.name(), call.descriptor())) {
+            if (this.isRenderer(call.name(), call.descriptor())) {
                 this.renderers.add(new Renderer(first, second));
+                return;
+            } else if (isEntityType(call.owner(), call.name())) {
+                this.entityTypes.add(new EntityTypeBuild(first, Conduits.as(second, ResourceKey.class, conduit)));
                 return;
             }
 
@@ -51,8 +62,12 @@ final class RendererScanner {
         return descriptor.startsWith("(L" + LAYER_LOCATION + ";L") && !descriptor.contains(";L" + LAYER_LOCATION) && registers(name, descriptor);
     }
 
-    private static boolean isRenderer(String name, String descriptor) {
-        return descriptor.endsWith(";L" + RENDERER_PROVIDER + ";)V") && registers(name, descriptor);
+    private boolean isRenderer(String name, String descriptor) {
+        return descriptor.endsWith(";L" + this.provider + ";)V") && registers(name, descriptor);
+    }
+
+    private static boolean isEntityType(String owner, String name) {
+        return owner.equals(ENTITY_TYPE_BUILDER) && name.equals(BUILD);
     }
 
     private static boolean registers(String name, String descriptor) {
@@ -65,7 +80,7 @@ final class RendererScanner {
      * @return the registrations, in order
      */
     @NotNull
-    List<ModelLayerRegistration> layers() {
+    public List<ModelLayerRegistration> layers() {
         return this.layers;
     }
 
@@ -75,16 +90,26 @@ final class RendererScanner {
      * @return the registrations, in order
      */
     @NotNull
-    List<Renderer> renderers() {
+    public List<Renderer> renderers() {
         return this.renderers;
+    }
+
+    /**
+     * Gets the entity types that are built.
+     *
+     * @return the entity types, in order
+     */
+    @NotNull
+    public List<EntityTypeBuild> entityTypes() {
+        return this.entityTypes;
     }
 
     /**
      * A renderer that is registered.
      *
-     * @param type the type of the block entities, or something that holds it
+     * @param type the type of what is drawn, or something that holds it
      * @param provider what makes the renderer
      */
-    record Renderer(@NotNull Value type, @NotNull Value provider) {
+    public record Renderer(@NotNull Value type, @NotNull Value provider) {
     }
 }

@@ -7,9 +7,13 @@ import org.geysermc.hydraulic.entity.layer.geom.PartDefinition;
 import org.geysermc.hydraulic.entity.vanilla.VanillaModels;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.Handle;
+import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import org.objectweb.asm.commons.Remapper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,6 +31,13 @@ final class LayerClassLoader extends ClientClassLoader {
     private static final String GEOMETRY_REPLACEMENT = PartDefinition.class.getPackageName().replace('.', '/') + "/$1";
     private static final Handle VANILLA_FACTORY = new Handle(Opcodes.H_INVOKESTATIC, Type.getInternalName(VanillaFactories.class), "bootstrap",
             "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;)Ljava/lang/invoke/CallSite;", false);
+
+    private static final Remapper REMAPPER = new Remapper(Opcodes.ASM9) {
+        @Override
+        public String map(String name) {
+            return geometry(name);
+        }
+    };
 
     private final ClassLoader mod;
 
@@ -64,6 +75,35 @@ final class LayerClassLoader extends ClientClassLoader {
         return VanillaModels.isModelClass(owner)
                 && (Type.getInternalName(MeshDefinition.class).equals(returned) || Type.getInternalName(LayerDefinition.class).equals(returned))
                 ? VANILLA_FACTORY : null;
+    }
+
+    /**
+     * Finds a method of a class by its name and how many parameters it has. Java's own reflection would load what every
+     * other method of the class uses as well, which can clash with what other loaders have.
+     *
+     * @param owner the internal name of the class
+     * @param name the name of the method
+     * @param parameters how many parameters it has
+     * @return the descriptor it has once loaded, or null if there is none
+     */
+    @Nullable
+    String descriptor(@NotNull String owner, @NotNull String name, int parameters) {
+        byte[] bytes = this.read(owner);
+        if (bytes == null) {
+            return null;
+        }
+
+        String[] found = new String[1];
+        new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public MethodVisitor visitMethod(int access, String method, String descriptor, String signature, String[] exceptions) {
+                if (found[0] == null && method.equals(name) && Type.getArgumentCount(descriptor) == parameters && (access & Opcodes.ACC_STATIC) != 0) {
+                    found[0] = REMAPPER.mapMethodDesc(descriptor);
+                }
+                return null;
+            }
+        }, ClassReader.SKIP_CODE);
+        return found[0];
     }
 
     @Override

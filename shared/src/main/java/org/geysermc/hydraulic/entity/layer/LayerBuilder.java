@@ -5,6 +5,9 @@ import org.geysermc.hydraulic.entity.layer.geom.LayerDefinition;
 import org.geysermc.hydraulic.entity.vanilla.VanillaModels;
 import org.jetbrains.annotations.NotNull;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.List;
@@ -65,7 +68,27 @@ public final class LayerBuilder {
         if (VanillaModels.isModelClass(owner)) {
             return VanillaFactories.create(owner, method, LayerDefinition.class, this.evaluateAll(args));
         }
-        return this.invoke(LayerClassLoader.geometry(owner), method, null, this.evaluateAll(args));
+        if (LayerClassLoader.isGeometry(owner)) {
+            return this.invoke(LayerClassLoader.geometry(owner), method, null, this.evaluateAll(args));
+        }
+        return this.callMod(owner, method, this.evaluateAll(args));
+    }
+
+    private Object callMod(String owner, String name, Object[] args) throws ReflectiveOperationException {
+        String descriptor = this.loader.descriptor(owner, name, args.length);
+        if (descriptor == null) {
+            throw new NoSuchMethodException(owner + "." + name);
+        }
+
+        Class<?> type = Class.forName(owner.replace('/', '.'), true, this.loader);
+        LayerBuilder.class.getModule().addReads(type.getModule());
+        MethodHandle method = MethodHandles.privateLookupIn(type, MethodHandles.lookup())
+                .findStatic(type, name, MethodType.fromMethodDescriptorString(descriptor, this.loader));
+        try {
+            return method.invokeWithArguments(args);
+        } catch (Throwable e) {
+            throw new UnsupportedOperationException(owner + "." + name + " failed", e);
+        }
     }
 
     private Object invoke(String owner, String name, Object receiver, Object[] args) throws ReflectiveOperationException {

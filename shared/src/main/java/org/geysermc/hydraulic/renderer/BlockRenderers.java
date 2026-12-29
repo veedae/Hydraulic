@@ -31,6 +31,7 @@ import java.util.Set;
  * code, so that code is run once for each state of a block.
  */
 public final class BlockRenderers {
+    private static final String RENDERER_PROVIDER = "net/minecraft/client/renderer/blockentity/BlockEntityRendererProvider";
     private static final String DRAWER = BlockRenderers.class.getPackageName() + ".client.ClientBlockDrawer";
 
     private final HydraulicImpl hydraulic;
@@ -63,7 +64,7 @@ public final class BlockRenderers {
     public void add(@NotNull ModInfo mod, @NotNull Logger logger) {
         ConduitContext conduit = ConduitUtil.open(this.hydraulic, mod);
         try (URLClassLoader _ = conduit.classLoader()) {
-            RendererScanner scanner = new RendererScanner(conduit);
+            RendererScanner scanner = new RendererScanner(conduit, RENDERER_PROVIDER);
             // Renderers need their models when they are made
             scanner.layers().forEach(layer -> this.addLayer(layer, logger));
             scanner.renderers().forEach(renderer -> this.addRenderer(renderer, logger));

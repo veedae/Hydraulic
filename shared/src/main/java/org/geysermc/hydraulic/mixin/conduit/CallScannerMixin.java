@@ -159,7 +159,8 @@ public abstract class CallScannerMixin {
     }
 
     /**
-     * Follows calls to the helper methods of the class that registers something.
+     * Follows calls to the helper methods of the class that registers something, and to those of an interface that is
+     * implemented with a lambda, which libraries name what they register with.
      */
     @WrapOperation(
             method = "step",
@@ -167,16 +168,36 @@ public abstract class CallScannerMixin {
     )
     private void followHelper(Deque<Value> stack, Object value, Operation<Void> original, @Local(argsOnly = true) AbstractInsnNode instruction) {
         Value returned = null;
-        if (instruction instanceof MethodInsnNode method && value instanceof Value.InstanceCall(String owner, String name, Value.Unknown(String receiver), List<Value> args)
-                && receiver.equals("this") && this.helpers < MAX_DEPTH) {
+        if (instruction instanceof MethodInsnNode method && value instanceof Value.InstanceCall call && this.helpers < MAX_DEPTH) {
             this.helpers++;
             try {
-                returned = this.evaluate(owner, name, method.desc, null, args);
+                returned = switch (call.receiver()) {
+                    case Value.Unknown(String receiver) when receiver.equals("this") -> this.evaluate(call.className(), call.methodName(), method.desc, null, call.args());
+                    case Value.Lambda lambda -> this.callLambda(lambda, method, call.args());
+                    case null, default -> null;
+                };
             } finally {
                 this.helpers--;
             }
         }
 
         original.call(stack, returned == null ? value : returned);
+    }
+
+    @Unique
+    private Value callLambda(Value.Lambda lambda, MethodInsnNode call, List<Value> args) {
+        ClassNode type = call.owner.startsWith("java/") ? null : this.resolveClass(call.owner);
+        MethodNode method = type == null ? null : type.methods.stream()
+                .filter(declared -> declared.name.equals(call.name) && declared.desc.equals(call.desc))
+                .findFirst()
+                .orElse(null);
+        if (method == null) {
+            return null;
+        } else if ((method.access & Opcodes.ACC_ABSTRACT) == 0) {
+            return this.evaluate(call.owner, call.name, call.desc, lambda, args);
+        }
+
+        // Anything that takes more than what the lambda holds does more than name something
+        return args.isEmpty() && lambda.implStatic() ? this.evaluate(lambda.implOwner(), lambda.implMethod(), lambda.implDescriptor(), null, lambda.captures()) : null;
     }
 }

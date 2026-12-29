@@ -9,6 +9,8 @@ import org.geysermc.conduit.Trace;
 import org.geysermc.conduit.Value;
 import org.geysermc.conduit.VirtualMachine;
 import org.geysermc.conduit.VirtualMachineFactory;
+import org.geysermc.conduit.asm.CallScanner;
+import org.geysermc.conduit.asm.ConduitClassLoader;
 import org.geysermc.hydraulic.entity.animation.AnimationCompiler;
 import org.geysermc.hydraulic.entity.animation.AnimationCompiler.CompiledAnimation;
 import org.geysermc.hydraulic.entity.animation.BoneMap;
@@ -16,10 +18,7 @@ import org.geysermc.hydraulic.entity.animation.ModelBinding;
 import org.geysermc.hydraulic.entity.animation.RenderStateDefaults;
 import org.geysermc.hydraulic.entity.animation.StateProperties;
 import org.geysermc.hydraulic.entity.animation.Values;
-import org.geysermc.hydraulic.entity.conduit.EntityRendererRegistration;
-import org.geysermc.hydraulic.entity.conduit.EntityRenderers;
-import org.geysermc.hydraulic.entity.conduit.EntityTypeBuilder;
-import org.geysermc.hydraulic.entity.conduit.GlitchCoreRenderHelper;
+import org.geysermc.hydraulic.entity.conduit.EntityTypeBuild;
 import org.geysermc.hydraulic.entity.conduit.LivingEntityRenderer;
 import org.geysermc.hydraulic.entity.conduit.ModelLayerLocation;
 import org.geysermc.hydraulic.entity.conduit.ModelLayerRegistration;
@@ -28,6 +27,7 @@ import org.geysermc.hydraulic.entity.geckolib.GeckoLibScanner;
 import org.geysermc.hydraulic.entity.layer.LayerBuilder;
 import org.geysermc.hydraulic.entity.runtime.ClientCall;
 import org.geysermc.hydraulic.entity.vanilla.VanillaModels;
+import org.geysermc.hydraulic.renderer.RendererScanner;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -39,13 +39,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 
 /**
  * Scans a mod's jars for its entity types, the renderers registered for them, and the model
  * layers those renderers draw with.
  */
 public final class EntityScanner {
+    private static final String CONSTRUCTOR = "<init>";
+    private static final String RENDERER_PROVIDER = "net/minecraft/client/renderer/entity/EntityRendererProvider";
     private static final String DEFAULT_LAYER = "main";
     private static final Summary NOTHING = new Summary(null, List.of(), List.of());
     private static final String ANIMATION_STATE = "net/minecraft/world/entity/AnimationState";
@@ -77,70 +78,32 @@ public final class EntityScanner {
     /**
      * Runs the scan.
      *
-     * @param layerInfo the platform's model layer registry
-     * @param rendererInfo the platform's entity renderer registry
      * @return every entity type that has a renderer drawing a known model layer
      */
     @NotNull
-    public List<CustomEntity> scan(@NotNull ModelLayerRegistryInfo layerInfo, @NotNull EntityRendererRegistryInfo rendererInfo) {
+    public List<CustomEntity> scan() {
         this.geckoLibEntities.clear();
         this.spriteEntities.clear();
         this.entityClasses.clear();
         VirtualMachine vm = VirtualMachineFactory.create(this.context).await();
         RenderStateDefaults defaults = RenderStateDefaults.of(this.context, vm);
 
-        Map<String, JavaEntityModel> layers = new HashMap<>();
-        LayerBuilder layerBuilder = new LayerBuilder(this.context.classLoader());
-        Consumer<ModelLayerRegistration> layerListener = registration -> {
-            ModelLayerLocation location = registration.location();
-            if (location == null || location.model() == null) {
-                this.logger.debug("Model layer registration could not be resolved");
-                return;
-            }
-
-            JavaEntityModel model;
-            try {
-                model = layerBuilder.build(registration.definition()).build(location.model().namespace(), location.model().path(), location.layer());
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-                this.logger.warn("Could not build the model layer {}:{}#{}", location.model().namespace(), location.model().path(), location.layer(), e);
-                return;
-            }
-
-            layers.put(layerKey(model.namespace(), model.path(), model.layer()), model);
-
-            this.logger.debug("Built {}:{} layer={} texture={}x{} parts={}",
-                model.namespace(), model.path(), model.layer(),
-                model.textureWidth(), model.textureHeight(), model.parts().size());
-        };
-
-        vm.intercept(layerInfo.registryClass());
-        vm.capture(layerInfo.captureChannel().get(), layerListener);
+        RendererScanner scanner = new RendererScanner(this.context, RENDERER_PROVIDER);
+        Map<String, JavaEntityModel> layers = this.layers(scanner.layers());
 
         Map<Identifier, String> types = new HashMap<>();
-        vm.intercept(EntityTypeBuilder.class);
-        vm.capture(EntityTypeBuilder.CAPTURE, build -> {
+        for (EntityTypeBuild build : scanner.entityTypes()) {
             String entityClass = EntityTypeResolver.entityClass(build.builder());
             Identifier id = EntityTypeResolver.identifier(build.key());
             if (entityClass != null && id != null) {
                 types.putIfAbsent(id, entityClass);
             }
-        });
-
-        List<EntityRendererRegistration> registrations = new ArrayList<>();
-        vm.intercept(rendererInfo.registryClass());
-        vm.capture(rendererInfo.captureChannel().get(), registrations::add);
-        vm.intercept(EntityRenderers.class);
-        vm.capture(EntityRenderers.CAPTURE, registrations::add);
-        vm.intercept(GlitchCoreRenderHelper.class);
-        vm.capture(GlitchCoreRenderHelper.LAYERS, layerListener);
-        vm.capture(GlitchCoreRenderHelper.RENDERERS, registrations::add);
-
-        vm.execute();
+        }
 
         // Mods that support multiple platforms can register the same renderer for each of them. The last one wins, like on Java
         Map<Identifier, Renderer> renderers = new LinkedHashMap<>();
         EntityTypeResolver resolver = new EntityTypeResolver(vm, this.context, types);
-        for (EntityRendererRegistration registration : registrations) {
+        for (RendererScanner.Renderer registration : scanner.renderers()) {
             try {
                 Renderer renderer = this.renderer(vm, registration, resolver);
                 if (renderer != null) {
@@ -238,10 +201,61 @@ public final class EntityScanner {
         return this.spriteEntities;
     }
 
+    @NotNull
+    private Map<String, JavaEntityModel> layers(@NotNull List<ModelLayerRegistration> registrations) {
+        Map<String, JavaEntityModel> layers = new HashMap<>();
+        LayerBuilder builder = new LayerBuilder(this.context.classLoader());
+        for (ModelLayerRegistration registration : registrations) {
+            ModelLayerLocation location = registration.location();
+            try {
+                JavaEntityModel model = builder.build(registration.definition()).build(location.model().namespace(), location.model().path(), location.layer());
+                layers.put(layerKey(model.namespace(), model.path(), model.layer()), model);
+
+                this.logger.debug("Built {}:{} layer={} texture={}x{} parts={}",
+                    model.namespace(), model.path(), model.layer(),
+                    model.textureWidth(), model.textureHeight(), model.parts().size());
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                this.logger.warn("Could not build the model layer {}:{}#{}", location.model().namespace(), location.model().path(), location.layer(), e);
+            }
+        }
+
+        return layers;
+    }
+
+    /**
+     * Follows what makes a renderer.
+     *
+     * @param provider what makes the renderer
+     * @return the renderer it returns, or the provider itself if that isn't known. Null if there is nothing to follow.
+     */
     @Nullable
-    private Renderer renderer(@NotNull VirtualMachine vm, @NotNull EntityRendererRegistration registration, @NotNull EntityTypeResolver types) {
+    private Trace create(@NotNull Value provider) {
+        ConduitClassLoader loader = this.context.classLoader();
+        if (!(provider instanceof Value.Lambda lambda)) {
+            return new Trace(provider, List.of(), loader);
+        }
+        if (CONSTRUCTOR.equals(lambda.implMethod())) {
+            return new Trace(new Value.Constructed(lambda.implOwner(), lambda.captures()), List.of(), loader);
+        }
+
+        // The first capture of a method that isn't static is what it's called on
+        List<Value> args = lambda.captures();
+        Value receiver = null;
+        if (!lambda.implStatic()) {
+            if (args.isEmpty()) {
+                return null;
+            }
+            receiver = args.getFirst();
+            args = args.subList(1, args.size());
+        }
+        Trace trace = new CallScanner(loader, (_, _, _) -> false, _ -> {}).traceCall(lambda.implOwner(), lambda.implMethod(), receiver, args);
+        return trace == null || trace.returned() == null ? new Trace(provider, trace == null ? List.of() : trace.calls(), loader) : trace;
+    }
+
+    @Nullable
+    private Renderer renderer(@NotNull VirtualMachine vm, @NotNull RendererScanner.Renderer registration, @NotNull EntityTypeResolver types) {
         EntityTypeResolver.Type type = types.resolve(registration.type());
-        Trace trace = registration.renderer().get();
+        Trace trace = this.create(registration.provider());
         if (type == null || trace == null) {
             this.logger.debug("Renderer registration for {} could not be resolved", registration.type());
             return null;
