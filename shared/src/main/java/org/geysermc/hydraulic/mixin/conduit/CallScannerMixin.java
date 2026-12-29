@@ -1,5 +1,6 @@
 package org.geysermc.hydraulic.mixin.conduit;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -40,6 +41,9 @@ public abstract class CallScannerMixin {
      */
     @Unique
     private static final int MAX_DEPTH = 4;
+
+    @Unique
+    private static final String PARTICLE_TYPES = "Lnet/minecraft/core/particles/";
 
     @Unique
     private int helpers;
@@ -91,6 +95,18 @@ public abstract class CallScannerMixin {
     )
     private boolean callsHeldLambda(MethodNode method, Operation<Boolean> original) {
         return original.call(method) && HeldLambdas.areCalledBy(method, this::resolveClass);
+    }
+
+    /**
+     * Keeps the fields that hold particle types, rather than replacing them with how the type was created.
+     * Mods can create them before registering them, so nothing would tell them apart.
+     */
+    @ModifyReturnValue(method = "staticField", at = @At("RETURN"))
+    private Value keepParticleType(Value value, String owner, String name) {
+        ClassNode type = value instanceof Value.Field ? null : this.resolveClass(owner);
+        boolean isParticleType = type != null && type.fields.stream()
+                .anyMatch(field -> field.name.equals(name) && field.desc.startsWith(PARTICLE_TYPES));
+        return isParticleType ? new Value.Field(owner, name) : value;
     }
 
     /**

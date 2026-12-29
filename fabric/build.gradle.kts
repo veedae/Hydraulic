@@ -40,6 +40,8 @@ tasks {
     shadowJar {
         archiveClassifier.set("dev-shadow")
         relocate("org.spongepowered.configurate", "org.geysermc.hydraulic.shaded.org.spongepowered.configurate")
+        // This is where Geyser has it on Fabric
+        relocate("org.cloudburstmc.protocol", "org.geysermc.geyser.shaded.org.cloudburstmc.protocol")
     }
 
     jar {

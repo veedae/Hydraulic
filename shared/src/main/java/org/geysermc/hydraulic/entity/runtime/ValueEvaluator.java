@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Evaluates a summarized value against a live object, calling the methods and reading the fields it
  * names through reflection.
  */
-public final class ValueEvaluator {
+public class ValueEvaluator {
     private static final String CLIENT_PACKAGE = "net/minecraft/client/";
 
     private final Map<String, Optional<Executable>> executables = new ConcurrentHashMap<>();
@@ -43,7 +43,7 @@ public final class ValueEvaluator {
                 Object target = this.evaluate(receiver, subject);
                 yield get(this.field(target == null ? null : target.getClass(), name), target);
             }
-            case Value.Field(String owner, String name) -> get(this.field(type(owner, subject), name), null);
+            case Value.Field(String owner, String name) -> get(this.field(this.type(owner, subject), name), null);
             case Value.InstanceCall(String _, String _, Value.Lambda lambda, List<Value> args) -> this.call(lambda, args, subject);
             case Value.InstanceCall(String _, String name, Value receiver, List<Value> args) -> {
                 Object target = this.evaluate(receiver, subject);
@@ -52,11 +52,11 @@ public final class ValueEvaluator {
             }
             case Value.StaticCall(String owner, String name, List<Value> args) -> {
                 Object[] arguments = this.evaluateAll(args, subject);
-                yield invoke(this.executable(type(owner, subject), name, arguments, true), null, arguments);
+                yield invoke(this.executable(this.type(owner, subject), name, arguments, true), null, arguments);
             }
             case Value.Constructed(String type, List<Value> args) -> {
                 Object[] arguments = this.evaluateAll(args, subject);
-                Class<?> constructed = type(type, subject);
+                Class<?> constructed = this.type(type, subject);
                 // Enum constants appear as their construction in the static initializer, so they are looked up by name instead.
                 Class<?> enumType = constructed.isEnum() ? constructed : constructed.getSuperclass() != null && constructed.getSuperclass().isEnum() ? constructed.getSuperclass() : null;
                 if (enumType != null && arguments.length > 0 && arguments[0] instanceof String name) {
@@ -64,16 +64,38 @@ public final class ValueEvaluator {
                 }
                 yield invoke(this.executable(constructed, "<init>", arguments, false), null, arguments);
             }
-            case Value.InstanceOf(Value inner, String type) -> type(type, subject).isInstance(this.evaluate(inner, subject));
+            case Value.InstanceOf(Value inner, String type) -> this.type(type, subject).isInstance(this.evaluate(inner, subject));
             case Value.Conditional(Value condition, Value then, Value otherwise) ->
                 truth(this.evaluate(condition, subject)) ? this.evaluate(then, subject) : this.evaluate(otherwise, subject);
             case Value.Operation(Value.Operator operator, List<Value> operands) -> this.operation(operator, operands, subject);
+            case Value.Lambda lambda -> this.lambda(lambda, subject);
             default -> throw new UnsupportedOperationException("Can't evaluate " + value);
         };
     }
 
-    // Lambdas and method references only have one method to call, which is given what they captured first
-    private Object call(@NotNull Value.Lambda lambda, @NotNull List<Value> args, @NotNull Object subject) {
+    /**
+     * Makes an object of a lambda that isn't called right away.
+     *
+     * @param lambda the lambda
+     * @param subject the object the value is computed from
+     * @return the object
+     * @throws UnsupportedOperationException if lambdas can only be called
+     */
+    @NotNull
+    protected Object lambda(Value.@NotNull Lambda lambda, @NotNull Object subject) {
+        throw new UnsupportedOperationException("Can't evaluate " + lambda);
+    }
+
+    /**
+     * Calls a lambda or method reference. Those only have one method to call, which is given what they captured first.
+     *
+     * @param lambda the lambda
+     * @param args the arguments to call it with
+     * @param subject the object the value is computed from
+     * @return the result, boxed
+     */
+    @Nullable
+    protected final Object call(Value.@NotNull Lambda lambda, @NotNull List<Value> args, @NotNull Object subject) {
         List<Value> all = new ArrayList<>(lambda.captures());
         all.addAll(args);
 
@@ -183,7 +205,16 @@ public final class ValueEvaluator {
         return number(value) != 0;
     }
 
-    private static Class<?> type(@NotNull String internalName, @NotNull Object subject) {
+    /**
+     * Finds a class that a value uses.
+     *
+     * @param internalName the internal name of the class
+     * @param subject the object the value is computed from
+     * @return the class
+     * @throws UnsupportedOperationException if the class isn't there
+     */
+    @NotNull
+    protected Class<?> type(@NotNull String internalName, @NotNull Object subject) {
         // Loading a client class on a server fails anyway, and NeoForge logs an error for every attempt
         if (internalName.startsWith(CLIENT_PACKAGE)) {
             throw new UnsupportedOperationException("Client only class " + internalName);

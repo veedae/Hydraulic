@@ -7,6 +7,7 @@ import org.geysermc.hydraulic.config.HydraulicConfig;
 import org.geysermc.hydraulic.entity.EntityRendererRegistryInfo;
 import org.geysermc.hydraulic.entity.ModelLayerRegistryInfo;
 import org.geysermc.hydraulic.pack.PackManager;
+import org.geysermc.hydraulic.particle.ParticleProviderRegistryInfo;
 import org.geysermc.hydraulic.platform.HydraulicBootstrap;
 import org.geysermc.hydraulic.platform.HydraulicPlatform;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
@@ -169,6 +170,15 @@ public class HydraulicImpl implements EventRegistrar {
      */
     public EntityRendererRegistryInfo entityRendererInfo() {
         return this.bootstrap.entityRendererInfo();
+    }
+
+    /**
+     * Gets the {@link ParticleProviderRegistryInfo} for capturing particle provider registrations.
+     *
+     * @return the particle provider registry info for capturing registrations
+     */
+    public ParticleProviderRegistryInfo particleProviderInfo() {
+        return this.bootstrap.particleProviderInfo();
     }
 
     /**

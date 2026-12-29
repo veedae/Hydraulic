@@ -15,6 +15,8 @@ import org.geysermc.hydraulic.entity.ModelLayerRegistryInfo;
 import org.geysermc.hydraulic.fabric.FabricUtil;
 import org.geysermc.hydraulic.fabric.entity.EntityRendererRegistry;
 import org.geysermc.hydraulic.fabric.entity.ModelLayerRegistry;
+import org.geysermc.hydraulic.fabric.particle.ParticleProviderRegistry;
+import org.geysermc.hydraulic.particle.ParticleProviderRegistryInfo;
 import org.geysermc.hydraulic.platform.HydraulicBootstrap;
 import org.geysermc.hydraulic.platform.mod.ModInfo;
 import org.jetbrains.annotations.NotNull;
@@ -143,5 +145,10 @@ public class HydraulicFabricBootstrap implements HydraulicBootstrap {
     @Override
     public EntityRendererRegistryInfo entityRendererInfo() {
         return new EntityRendererRegistryInfo(EntityRendererRegistry.class, () -> EntityRendererRegistry.CAPTURE);
+    }
+
+    @Override
+    public ParticleProviderRegistryInfo particleProviderInfo() {
+        return new ParticleProviderRegistryInfo(ParticleProviderRegistry.class, () -> ParticleProviderRegistry.CAPTURE);
     }
 }
