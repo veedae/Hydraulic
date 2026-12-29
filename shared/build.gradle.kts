@@ -58,6 +58,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // Minecraft writes its logs to the working directory
+    workingDir = temporaryDir
     // The test mod is scanned the way a mod's jar would be, from its compiled classes.
     val testMod = project(":test").layout.buildDirectory.dir("classes/java/main")
     dependsOn(":test:compileJava")
